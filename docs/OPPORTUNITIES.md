@@ -18,7 +18,6 @@ These make the first release trustworthy.
 | Blueprint for solar charging | Solar charging without writing an automation, with a delay for clouds and a minimum charging time | Only Home Assistant | M |
 | Blueprint for dynamic prices | Charge during the cheapest hours before a departure time | Price integration of the user | M |
 | Blueprint for load balancing | Lowers the current when the house uses a lot. Useful with a capacity tariff, such as in Flanders. | Meter integration of the user. Should require the watchdog. | M |
-| Restore the charging current after a controller restart | ha-charx3100 does this. After an update to firmware 1.9.5, a real charger had its charging release off and the current at 80 A. | Has to be optional, and may not fight with other systems | S |
 | Site limit for load management (register 167) | One limit for several charging points, divided by the charger itself | Register 167 can be written since firmware 1.7.3. Needs a test with a load circuit. | M |
 | RFID event | Start automations when a card is presented, and know who is charging | Register X275 only holds the last card, so the same card twice is not visible. Since firmware 1.9.0 the integration could clear it through X308. That would also clear it for other systems, so it has to be optional. | S |
 | Session history | Energy, duration and card per session, with export for a company car | Storage, and a decision about privacy | M |

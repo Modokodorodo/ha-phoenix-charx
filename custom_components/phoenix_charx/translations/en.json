@@ -53,12 +53,14 @@
       "init": {
         "data": {
           "current_limit": "Current limit",
+          "restore_settings": "Restore settings after a restart",
           "watchdog_enabled": "Use the watchdog",
           "watchdog_current": "Watchdog fallback current",
           "watchdog_timeout": "Watchdog timeout"
         },
         "data_description": {
           "current_limit": "The highest current that can be set from Home Assistant. Leave empty to use the limit configured in the charger.",
+          "restore_settings": "When the charger restarts and loses its settings, set the charging current and the charging release to their last values. Charging can then start again by itself.",
           "watchdog_enabled": "Let the charger limit the current by itself when Home Assistant stops responding. Recommended for solar charging and load balancing.",
           "watchdog_current": "The charging current that applies after the watchdog expires.",
           "watchdog_timeout": "How long Home Assistant can be unreachable before the charger falls back. A restart of Home Assistant can take a few minutes."

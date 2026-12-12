@@ -23,6 +23,7 @@ from .charx import (
 )
 from .const import (
     CONF_CURRENT_LIMIT,
+    CONF_RESTORE_SETTINGS,
     CONF_WATCHDOG_CURRENT,
     CONF_WATCHDOG_ENABLED,
     CONF_WATCHDOG_TIMEOUT,
@@ -36,6 +37,7 @@ from .const import (
     SCAN_INTERVAL,
     WATCHDOG_RESTARTS_PER_INTERVAL,
 )
+from .restore import SettingsKeeper, settings_store
 
 try:
     # Added in Home Assistant 2026.12: logs an unreachable device at info level.
@@ -91,14 +93,39 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         self._watchdog_current: int = options.get(
             CONF_WATCHDOG_CURRENT, DEFAULT_WATCHDOG_CURRENT
         )
+        self._settings_store = settings_store(hass, entry.entry_id)
+        self.settings_keeper: SettingsKeeper | None = None
+        if options.get(CONF_RESTORE_SETTINGS, False):
+            self.settings_keeper = SettingsKeeper(
+                self._settings_store, client, self.current_limit
+            )
+
+    @override
+    async def _async_setup(self) -> None:
+        """Load the settings to restore."""
+        if self.settings_keeper is None:
+            # Never restore old values when the option is turned on again.
+            await self._settings_store.async_remove()
+        else:
+            await self.settings_keeper.async_load()
 
     @override
     async def _async_update_data(self) -> CharxData:
         """Read the controller and all charging points."""
         try:
+            return await self._async_read_all()
+        except UpdateFailed:
+            if self.settings_keeper is not None:
+                self.settings_keeper.mark_unreachable()
+            raise
+
+    async def _async_read_all(self) -> CharxData:
+        try:
             controller = await self.client.get_controller()
             await self._async_update_configs(controller.charging_point_count)
             points = await self._async_read_points()
+            if self.settings_keeper is not None:
+                await self.settings_keeper.async_process(points)
             if self.watchdog_enabled:
                 await self._async_restart_watchdog(points)
         except CharxConnectionError as err:
@@ -223,7 +250,10 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         """Show a value that was just written, without waiting for an update."""
         if (point := self.data.points.get(uid)) is None:
             return
-        self.data.points[uid] = replace(point, status=replace(point.status, **changes))
+        point = replace(point, status=replace(point.status, **changes))
+        self.data.points[uid] = point
+        if self.settings_keeper is not None:
+            self.settings_keeper.remember(uid, point.status)
         self.async_update_listeners()
 
     @callback

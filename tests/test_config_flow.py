@@ -12,6 +12,7 @@ import pytest
 
 from custom_components.phoenix_charx.const import (
     CONF_CURRENT_LIMIT,
+    CONF_RESTORE_SETTINGS,
     CONF_UNIT_ID,
     CONF_WATCHDOG_CURRENT,
     CONF_WATCHDOG_ENABLED,
@@ -240,6 +241,7 @@ async def test_options(
 
     options = {
         CONF_CURRENT_LIMIT: 13,
+        CONF_RESTORE_SETTINGS: True,
         CONF_WATCHDOG_ENABLED: True,
         CONF_WATCHDOG_CURRENT: 16,
         CONF_WATCHDOG_TIMEOUT: 90,

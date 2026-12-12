@@ -70,6 +70,7 @@ Or go to **Settings > Devices & services > Add integration** and search for *Pho
 | Option | Default | Meaning |
 | --- | --- | --- |
 | Current limit | Empty | Highest current that can be set from Home Assistant. The limit configured in the charger always applies as well. |
+| Restore settings after a restart | Off | See [Restoring settings](#restoring-settings). |
 | Use the watchdog | Off | See [Watchdog](#watchdog). |
 | Watchdog fallback current | 6 A | Charging current after the watchdog expires |
 | Watchdog timeout | 120 s | How long Home Assistant can be unreachable |
@@ -119,6 +120,18 @@ When an automation lowers or raises the charging current, for example to follow 
 - Do not use it together with another system that manages the same watchdog.
 
 The watchdog only limits the charging current. It does not replace a circuit breaker, or the load management of the charger.
+
+## Restoring settings
+
+A charger can lose its charging current and charging release when it restarts, for example after a firmware update. A vehicle then does not charge until somebody notices. With *Restore settings after a restart* on, the integration sets both to the last values it saw. It also does this when Home Assistant was off at the same time, such as after a power failure.
+
+- It only acts when the charger was unreachable and comes back with a current of 0 A or 80 A, which is what a reset leaves behind. Other changes are respected.
+- If you had stopped charging, it stays stopped.
+- The release is only restored in release mode *Modbus*.
+- Charging can start again by itself, if it was allowed before the restart.
+- Leave it off if another system, such as evcc, already restores these settings.
+
+This has not been tested with a restart of a real charger yet.
 
 ## Examples
 
@@ -191,7 +204,7 @@ The controller is read every 5 seconds. Settings that rarely change, such as the
 
 **Not all charging points are found.** When one charging point has a Modbus start register that was set by hand, all of them need one.
 
-**The car does not charge after the charger restarted or was updated.** Check *Allow charging* and *Charging current*. After an update to firmware 1.9.5, the charging release was off and the current was at its highest value. This integration does not restore them by itself.
+**The car does not charge after the charger restarted or was updated.** Check *Allow charging* and *Charging current*. After an update to firmware 1.9.5, the charging release was off and the current was at its highest value. Turn on [Restore settings after a restart](#restoring-settings) to let the integration do this.
 
 **The charging current changes back.** Another system is also writing to the charger, such as load management, evcc or an old `modbus:` configuration in YAML. Let only one of them control the current.
 

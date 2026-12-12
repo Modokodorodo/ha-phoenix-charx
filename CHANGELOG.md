@@ -6,4 +6,4 @@ All notable changes to this project are documented here. The format is based on 
 
 ### Added
 
-- First version: sensors, charging current, charging release, connector unlock, watchdog, discovery and diagnostics for CHARX SEC-3xxx controllers.
+- First version: sensors, charging current, charging release, connector unlock, watchdog, restoring settings after a restart, discovery and diagnostics for CHARX SEC-3xxx controllers.

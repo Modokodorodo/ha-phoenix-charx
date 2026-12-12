@@ -67,6 +67,8 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 **No restart button.** Older firmware can be restarted over Modbus. Phoenix Contact removed that in firmware 1.9.1, because everyone on the network could do it (CVE-2026-44107).
 
+**Restoring settings is optional and careful.** The controller does not tell that it restarted. The integration recognizes it by a lost connection, followed by a current that a user cannot have chosen on most chargers (0 A or 80 A). The current is written before the release, so charging never starts with the wrong current. It is off by default, because charging can start again without anybody asking for it, and because another system may do the same.
+
 **The watchdog is optional.** It changes how the charger behaves without Home Assistant, so the user has to choose it. It survives a shutdown on purpose: that is what it is for.
 
 **Fixed polling interval of 5 seconds.** One update takes two short requests for a single charging point. That is fast enough for solar charging. Values that are constantly changing but rarely useful are disabled by default, to keep the database small.
@@ -89,6 +91,7 @@ This still has to be tested:
 - [ ] That a vehicle follows a new charging current, and stops and starts
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
+- [ ] Restoring the settings after a restart, and which values the registers have while the controller starts
 - [ ] Taking a charging point out of service, and unlocking a connector
 - [ ] A three-phase charger, a charger with a socket, and an installation with more than one charging point
 - [ ] Other firmware than 1.9.1

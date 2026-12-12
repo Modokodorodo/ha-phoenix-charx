@@ -30,6 +30,7 @@ from .charx import (
 from .charx.const import DEFAULT_PORT, DEFAULT_UNIT_ID
 from .const import (
     CONF_CURRENT_LIMIT,
+    CONF_RESTORE_SETTINGS,
     CONF_UNIT_ID,
     CONF_WATCHDOG_CURRENT,
     CONF_WATCHDOG_ENABLED,
@@ -67,6 +68,7 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_CURRENT_LIMIT): _integer(
             MIN_CURRENT, MAX_CURRENT, UnitOfElectricCurrent.AMPERE
         ),
+        probatio.Required(CONF_RESTORE_SETTINGS, default=False): BooleanSelector(),
         probatio.Required(CONF_WATCHDOG_ENABLED, default=False): BooleanSelector(),
         probatio.Required(
             CONF_WATCHDOG_CURRENT, default=DEFAULT_WATCHDOG_CURRENT
@@ -209,7 +211,7 @@ class CharxOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user change the current limit and the watchdog."""
+        """Let the user change the options."""
         errors: dict[str, str] = {}
         if user_input is not None:
             limit = user_input.get(CONF_CURRENT_LIMIT, MAX_CURRENT)
