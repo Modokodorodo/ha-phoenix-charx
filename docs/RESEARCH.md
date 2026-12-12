@@ -51,7 +51,9 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 ## Design choices
 
-**One entry per controller, one device per charging point.** The head controller gives access to all charging points, so the user only has to enter one address.
+**One entry per controller.** The head controller gives access to all charging points, so the user only has to enter one address.
+
+**One charger is one device.** Technically, a SEC-3xxx is a head controller plus one charging point. Two devices would look like two chargers, so the integration shows them as one. Extra charging points are separate devices below it. The built-in charging point is recognized by its position on the backplane bus (`X119` = 1). If several charging points have that position, the first one counts.
 
 **Identity comes from hardware.** Unique IDs are based on the MAC address and the UID of each charging controller. They survive a new IP address and a new start register.
 

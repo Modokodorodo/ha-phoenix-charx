@@ -29,9 +29,9 @@ from custom_components.phoenix_charx.const import (
 from .common import Clock, MockConfigEntry, async_fire_time_changed
 from .fake_charx import MAC_ETH0, MAC_ETH1, FakeCharx
 
-ENERGY = "sensor.charging_point_1_energy"
-POWER = "sensor.charging_point_1_power"
-STATUS = "sensor.charging_point_1_status"
+ENERGY = "sensor.charx_sec_3000_energy"
+POWER = "sensor.charx_sec_3000_power"
+STATUS = "sensor.charx_sec_3000_status"
 WATCHDOG = {
     CONF_WATCHDOG_ENABLED: True,
     CONF_WATCHDOG_CURRENT: 8,
@@ -59,16 +59,23 @@ async def test_devices(
 ) -> None:
     """Test the devices, and that a firmware update is noticed."""
     devices = dr.async_entries_for_config_entry(device_registry, loaded.entry_id)
-    controller = next(d for d in devices if (DOMAIN, MAC_ETH0) in d.identifiers)
-    point = next(d for d in devices if d is not controller)
+    assert len(devices) == 1
+    controller = devices[0]
+    assert controller.identifiers == {(DOMAIN, MAC_ETH0)}
     assert controller.model == "CHARX SEC-3000"
     assert controller.sw_version == "1.9.1"
     assert controller.connections == {
         (dr.CONNECTION_NETWORK_MAC, MAC_ETH0),
         (dr.CONNECTION_NETWORK_MAC, MAC_ETH1),
     }
-    assert point.name == "Charging point 1"
-    assert point.serial_number == "AB12CD"
+
+    charx.add_point(2, "EF34GH")
+    await clock.poll()
+    devices = dr.async_entries_for_config_entry(device_registry, loaded.entry_id)
+    assert len(devices) == 2
+    point = next(d for d in devices if d.id != controller.id)
+    assert point.name == "Charging point 2"
+    assert point.serial_number == "EF34GH"
     assert point.via_device_id == controller.id
 
     charx.set_text(110, "1.10.0", 4)
@@ -198,7 +205,7 @@ async def test_settings_are_refreshed(
     clock: Clock,
 ) -> None:
     """Test that settings are read once a minute."""
-    release_mode = "sensor.charging_point_1_release_mode"
+    release_mode = "sensor.charx_sec_3000_release_mode"
     charx.registers[1120] = 4
     await clock.poll()
     assert hass.states.get(release_mode).state == "modbus"
@@ -209,7 +216,7 @@ async def test_settings_are_refreshed(
     charx.add_point(1, "EF34GH", count=False)
     await clock.poll(60)
     await clock.poll()
-    assert hass.states.get("sensor.charging_point_1_status_2") is not None
+    assert hass.states.get("sensor.charging_point_1_status") is not None
     assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
 
 
@@ -259,6 +266,33 @@ async def test_remove_device(
     assert await async_remove_config_entry_device(hass, loaded, gone)
     await hass.config_entries.async_unload(loaded.entry_id)
     assert not await async_remove_config_entry_device(hass, loaded, gone)
+
+
+async def test_separate_device_of_main_point(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Test that entities move when the charging point still had its own device."""
+    old = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, f"{MAC_ETH0}_AB12CD")}
+    )
+    entity = entity_registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{MAC_ETH0}_AB12CD_power",
+        config_entry=entry,
+        device_id=old.id,
+        suggested_object_id="my_own_name",
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    devices = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+    device = next(d for d in devices if d.id != old.id)
+    assert entity_registry.async_get(entity.entity_id).device_id == device.id
+    assert await async_remove_config_entry_device(hass, entry, old)
+    assert not await async_remove_config_entry_device(hass, entry, device)
 
 
 @pytest.mark.parametrize("entry_options", [WATCHDOG])

@@ -256,7 +256,7 @@ async def test_options(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert loaded.options == options
-    assert hass.states.get("number.charging_point_1_charging_current").attributes[
+    assert hass.states.get("number.charx_sec_3000_charging_current").attributes[
         "max"
     ] == (13)
     assert charx.registers[1306] == 6

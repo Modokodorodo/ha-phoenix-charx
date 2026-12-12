@@ -65,7 +65,7 @@ class FakeCharx:
             base + 101: 20,
             base + 102: 6,
             base + 112: 4,  # EEM-EM357-EE
-            base + 119: 1,
+            base + 119: number,  # Position on the backplane bus
             base + 120: 5,  # Release mode Modbus
             base + 296: 100,
             base + 300: 1,

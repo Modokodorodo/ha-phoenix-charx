@@ -20,7 +20,7 @@ from .common import Clock, MockConfigEntry
 from .fake_charx import FakeCharx
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "phoenix_charx"
-PREFIX = "charging_point_1"
+PREFIX = "charx_sec_3000"
 CURRENT = f"number.{PREFIX}_charging_current"
 RELEASE = f"switch.{PREFIX}_allow_charging"
 

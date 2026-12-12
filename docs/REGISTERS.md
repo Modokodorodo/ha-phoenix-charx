@@ -26,6 +26,7 @@ Seen on a real SEC-3000 with firmware 1.9.1:
 - **The watchdog timer (`X307`) counts down, and reads as 0 after it expires.** `X301` does not change when that happens.
 - **Writing the same value to `X307` twice does nothing.** The controller compares it with the last value that was written, not with the time that is left, so the watchdog expires even though it is written regularly. This is also the case after it has expired. This integration writes two different values each time, which always restarts it.
 
+- After an update to firmware 1.9.5, `X300` was 0 and `X301` was 80. Before the update they were 1 and 16. `X306` and `X307` still had their old values.
 - **Energy values (`X250`, `X254`, `X258`) use 4 registers.** The manual lists them as 2, but the next value only starts 4 registers later, and on a real charger the meter reading was in the last of the 4.
 
 ## Differences between firmware versions
@@ -69,8 +70,8 @@ Seen on a real SEC-3000 with firmware 1.9.1:
 | X109–X111 | 1 each | R | Ventilation, proximity and overcurrent settings | No | |
 | X112 | 1 | R | Type of energy meter, 0: none, 65535: unknown | Yes | Yes |
 | X113 | 3 | R | UID of the charging controller | Yes | Yes |
-| X116 | 3 | R | UID of the head controller | No | |
-| X119 | 1 | R | Position on the backplane bus | Diagnostics | Yes |
+| X116 | 3 | R | UID of the client or server controller it belongs to. On a SEC-3000 this is not the same as `X113`. | No | Yes |
+| X119 | 1 | R | Position on the backplane bus. The SEC-3xxx itself is 1. | Yes | Yes |
 | X120 | 1 | R | Release mode: 0 dashboard, 1 local allowlist, 2 external, 3 permanent, 4 OCPP, 5 Modbus | Yes | Yes |
 
 ## Charging point: live values

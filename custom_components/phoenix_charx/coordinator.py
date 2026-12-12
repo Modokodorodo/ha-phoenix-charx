@@ -73,6 +73,8 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         )
         self.client = client
         self.controller_device_id: str
+        self.main_uid: str | None = None
+        """UID of the charging point that is built into the controller."""
         self._configs: dict[int, ChargingPointConfig] = {}
         self._configs_read_at = 0.0
         self._expected_points: int | None = None
@@ -129,6 +131,17 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             self._configs = await self.client.discover_points(expected)
             self._expected_points = expected
             self._async_update_issue(expected)
+            if self.main_uid is None:
+                # Other SEC-3xxx controllers in the network also have position 1,
+                # but the one that answers comes first.
+                self.main_uid = next(
+                    (
+                        c.uid
+                        for c in self._configs.values()
+                        if c.backplane_position == 1
+                    ),
+                    None,
+                )
         elif monotonic() - self._configs_read_at >= CONFIG_REFRESH_INTERVAL:
             for number, known in list(self._configs.items()):
                 config = await self.client.get_point_config(number)

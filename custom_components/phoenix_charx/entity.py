@@ -39,9 +39,8 @@ class CharxControllerEntity(CoordinatorEntity[CharxCoordinator]):
         """Initialize the entity."""
         super().__init__(coordinator)
         self.entity_description = description
-        unique_id = coordinator.config_entry.unique_id
-        self._attr_unique_id = f"{unique_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"{unique_id}")})
+        self._attr_unique_id = f"{coordinator.config_entry.unique_id}_{description.key}"
+        self._attr_device_info = _controller_device_info(coordinator)
 
 
 class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
@@ -60,6 +59,10 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
         self.entity_description = description
         self.uid = uid
         self._attr_unique_id = point_unique_id(coordinator, uid, description.key)
+        if uid == coordinator.main_uid:
+            # To the user, the controller and its own charging point are one charger.
+            self._attr_device_info = _controller_device_info(coordinator)
+            return
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{coordinator.config_entry.unique_id}_{uid}")},
             manufacturer=MANUFACTURER,
@@ -92,6 +95,11 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self.coordinator.async_set_status(self.uid, **changes)
+
+
+def _controller_device_info(coordinator: CharxCoordinator) -> DeviceInfo:
+    """Return a link to the device that the coordinator registers."""
+    return DeviceInfo(identifiers={(DOMAIN, f"{coordinator.config_entry.unique_id}")})
 
 
 def point_unique_id(coordinator: CharxCoordinator, uid: str, key: str) -> str:

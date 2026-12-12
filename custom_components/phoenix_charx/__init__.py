@@ -61,7 +61,10 @@ async def async_remove_config_entry_device(
     """Allow removing charging points that no longer exist."""
     if entry.state is not ConfigEntryState.LOADED:
         return False
+    coordinator = entry.runtime_data
     present = {(DOMAIN, entry.unique_id)} | {
-        (DOMAIN, f"{entry.unique_id}_{uid}") for uid in entry.runtime_data.data.points
+        (DOMAIN, f"{entry.unique_id}_{uid}")
+        for uid in coordinator.data.points
+        if uid != coordinator.main_uid
     }
     return not present & device_entry.identifiers

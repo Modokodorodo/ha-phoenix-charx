@@ -20,7 +20,7 @@ This integration is made for the chargers of [e-RS](https://e-rs.be/), which use
 
 | Device | Status |
 | --- | --- |
-| e-RS charger with a CHARX SEC-3000, firmware 1.9.1 | Reading, charging current, start/stop and the watchdog timer tested on a real charger, but not yet with a vehicle connected |
+| e-RS charger with a CHARX SEC-3000 | Firmware 1.9.1: reading, charging current, start/stop and the watchdog timer tested on a real charger, but not yet with a vehicle connected. Firmware 1.9.5: reading tested. |
 | CHARX SEC-3050, SEC-3100, SEC-3150 | Same register map according to the manual, not tested yet |
 | CHARX SEC-1000 extension modules | Through the SEC-3xxx they are attached to, not tested yet |
 | Chargers of any brand with a CHARX SEC-3xxx inside | Should work, not tested yet |
@@ -76,7 +76,7 @@ Or go to **Settings > Devices & services > Add integration** and search for *Pho
 
 ## Entities
 
-Each charging point is a device. Entities marked with * are disabled by default.
+The charger is one device. Every extra charging point, such as a CHARX SEC-1000 module, is a device of its own below it. Entities marked with * are disabled by default.
 
 | Entity | Type | Notes |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ Tell me when the car is done:
 alias: Car has finished charging
 triggers:
   - trigger: state
-    entity_id: sensor.charging_point_1_status
+    entity_id: sensor.charx_sec_3000_status
     from: charging
     to: waiting_for_vehicle
     for: "00:05:00"
@@ -137,7 +137,7 @@ actions:
     data:
       message: >
         The car is done. It used
-        {{ states('sensor.charging_point_1_session_energy') }} kWh.
+        {{ states('sensor.charx_sec_3000_session_energy') }} kWh.
 ```
 
 Follow the solar panels with a single-phase charger. This needs a sensor for the power at your grid connection, here `sensor.grid_power`, in W and negative while you export:
@@ -149,21 +149,21 @@ triggers:
     minutes: "/1"
 conditions:
   - condition: state
-    entity_id: binary_sensor.charging_point_1_charging
+    entity_id: binary_sensor.charx_sec_3000_charging
     state: "on"
   - condition: template
     value_template: >
       {{ has_value('sensor.grid_power')
-         and has_value('sensor.charging_point_1_power') }}
+         and has_value('sensor.charx_sec_3000_power') }}
 actions:
   - action: number.set_value
     target:
-      entity_id: number.charging_point_1_charging_current
+      entity_id: number.charx_sec_3000_charging_current
     data:
       value: >
-        {% set available = states('sensor.charging_point_1_power') | float
+        {% set available = states('sensor.charx_sec_3000_power') | float
                            - states('sensor.grid_power') | float %}
-        {% set maximum = state_attr('number.charging_point_1_charging_current', 'max') %}
+        {% set maximum = state_attr('number.charx_sec_3000_charging_current', 'max') %}
         {{ [6, [(available / 230) | int, maximum | int] | min] | max }}
 ```
 
@@ -190,6 +190,8 @@ The controller is read every 5 seconds. Settings that rarely change, such as the
 **No power or energy sensors.** No energy meter is configured for the charging point in the web interface of the charger.
 
 **Not all charging points are found.** When one charging point has a Modbus start register that was set by hand, all of them need one.
+
+**The car does not charge after the charger restarted or was updated.** Check *Allow charging* and *Charging current*. After an update to firmware 1.9.5, the charging release was off and the current was at its highest value. This integration does not restore them by itself.
 
 **The charging current changes back.** Another system is also writing to the charger, such as load management, evcc or an old `modbus:` configuration in YAML. Let only one of them control the current.
 
