@@ -344,20 +344,19 @@ async def use_ocpp(hass: HomeAssistant, building: Building, pause: bool) -> None
     for address in (1120, 2120):
         building.a.charx.registers[address] = OCPP
     await building.run(1.5)  # The release mode is read once a minute
-    if pause:
+    assert hass.states.get("switch.load_management_pause_ocpp_chargers").state == "on"
+    if not pause:
         await hass.services.async_call(
             "switch",
-            "turn_on",
+            "turn_off",
             {"entity_id": "switch.load_management_pause_ocpp_chargers"},
             blocking=True,
         )
     building.a.charx.writes.clear()
 
 
-async def test_ocpp_is_not_paused_by_default(
-    hass: HomeAssistant, building: Building
-) -> None:
-    """Test that a vehicle only gets slower when a backend is in charge."""
+async def test_ocpp_without_pausing(hass: HomeAssistant, building: Building) -> None:
+    """Test that a vehicle only gets slower if the user does not want pauses."""
     await use_ocpp(hass, building, pause=False)
     building.load = 30_000
     await building.run(5)

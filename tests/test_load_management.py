@@ -410,13 +410,13 @@ async def test_without_energy_meter(
 async def test_other_release_mode(
     hass: HomeAssistant, charx: FakeCharx, house: House, clock: Clock
 ) -> None:
-    """Test that a charger with a backend slows down, but is never paused."""
+    """Test that a charger with a backend is paused without using the release."""
     charx.registers[1120] = 4
     await clock.poll(60)
     await enable(hass, house, 4)
     house.load = 6000
     await house.run(5)
-    assert house.current() == 6
+    assert house.current() == 0
     assert [write for write in charx.writes if write[0] == 1300] == []
 
 

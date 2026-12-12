@@ -132,7 +132,7 @@ class LoadManager:
         """Highest power from the grid in W."""
         self.reserve = 0.0
         """Part of the limit in W that the chargers do not use."""
-        self.can_pause_ocpp = False
+        self.can_pause_ocpp = True
         """Whether vehicles may be paused when something else releases them."""
 
         self._wishes: dict[str, Settings] = {}
