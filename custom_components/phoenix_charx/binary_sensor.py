@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Final, override
 
 from homeassistant.components.binary_sensor import (
@@ -19,6 +20,7 @@ from .coordinator import CharxConfigEntry
 from .entity import (
     CharxPointEntity,
     CharxPointEntityDescription,
+    LoadManagedPointEntity,
     async_setup_point_entities,
 )
 from .sensor import NOTICES
@@ -81,13 +83,13 @@ async def async_setup_entry(
         BINARY_SENSORS,
         CharxBinarySensor,
     )
-    if entry.runtime_data.power_control is not None:
+    if (manager := entry.runtime_data.load_manager) is not None:
         async_setup_point_entities(
             entry,
             async_add_entities,
             BINARY_SENSOR_DOMAIN,
             (CHARGING_LIMITED,),
-            CharxChargingLimited,
+            partial(CharxChargingLimited, manager),
         )
 
 
@@ -103,12 +105,11 @@ class CharxBinarySensor(CharxPointEntity, BinarySensorEntity):
         return self.entity_description.is_on_fn(self.point)
 
 
-class CharxChargingLimited(CharxPointEntity, BinarySensorEntity):
+class CharxChargingLimited(LoadManagedPointEntity, BinarySensorEntity):
     """Whether the vehicle charges slower, or waits, because of the available power."""
 
     @property
     @override
     def is_on(self) -> bool:
         """Return whether the vehicle gets less than the user wants."""
-        control = self.coordinator.power_control
-        return control is not None and control.is_limited(self.point)
+        return self.manager.is_limited(self.point)

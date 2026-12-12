@@ -3,6 +3,35 @@
     "flow_title": "{name}",
     "step": {
       "user": {
+        "description": "Wat wil je toevoegen?",
+        "menu_options": {
+          "controller": "Nog een lader",
+          "load_management": "Lastbeheer voor alle laders"
+        }
+      },
+      "load_management": {
+        "description": "Verdeel het beschikbare vermogen over al je laders, met laden op zonne-energie, een limiet voor het netvermogen en voorrang voor het voertuig dat je kiest.",
+        "data": {
+          "grid_sensor": "Sensor netvermogen",
+          "grid_export_sensor": "Sensor teruglevering"
+        },
+        "data_description": {
+          "grid_sensor": "Het vermogen dat het hele gebouw van het net afneemt, inclusief de laders, van de elektriciteitsmeter. De waarde moet positief zijn als je stroom afneemt.",
+          "grid_export_sensor": "Het vermogen dat het gebouw teruglevert aan het net. Nodig om op zonne-energie te laden, behalve als de sensor voor het netvermogen negatief wordt bij teruglevering."
+        }
+      },
+      "reconfigure_load_management": {
+        "description": "Wijzig waar het vermogen van het gebouw wordt gemeten.",
+        "data": {
+          "grid_sensor": "Sensor netvermogen",
+          "grid_export_sensor": "Sensor teruglevering"
+        },
+        "data_description": {
+          "grid_sensor": "Het vermogen dat het hele gebouw van het net afneemt, inclusief de laders, van de elektriciteitsmeter. De waarde moet positief zijn als je stroom afneemt.",
+          "grid_export_sensor": "Het vermogen dat het gebouw teruglevert aan het net. Nodig om op zonne-energie te laden, behalve als de sensor voor het netvermogen negatief wordt bij teruglevering."
+        }
+      },
+      "controller": {
         "description": "Verbind met een Phoenix Contact CHARX SEC-3xxx laadcontroller. De Modbus-server moet draaien en poort 502 moet open staan.",
         "data": {
           "host": "Host",
@@ -45,7 +74,7 @@
       "unknown": "Onverwachte fout",
       "already_configured": "Apparaat is al geconfigureerd",
       "another_device": "Dit is het adres van een andere controller.",
-      "reconfigure_successful": "De verbinding is bijgewerkt."
+      "reconfigure_successful": "De instellingen zijn gewijzigd."
     }
   },
   "options": {
@@ -53,8 +82,6 @@
       "init": {
         "data": {
           "current_limit": "Stroomlimiet",
-          "grid_sensor": "Sensor netvermogen",
-          "grid_export_sensor": "Sensor teruglevering",
           "restore_settings": "Instellingen herstellen nadat de lader herstart",
           "watchdog_enabled": "Watchdog gebruiken",
           "watchdog_current": "Terugvalstroom watchdog",
@@ -62,8 +89,6 @@
         },
         "data_description": {
           "current_limit": "De hoogste stroom die vanuit Home Assistant kan worden ingesteld. Laat leeg om de limiet van de lader te gebruiken.",
-          "grid_sensor": "Het vermogen dat je huis van het net afneemt, van je elektriciteitsmeter. Met deze sensor kan de lader onder een limiet blijven, of zonne-energie gebruiken. De waarde moet positief zijn als je stroom afneemt.",
-          "grid_export_sensor": "Het vermogen dat je huis teruglevert aan het net. Nodig om op zonne-energie te laden, behalve als de sensor voor het netvermogen negatief wordt bij teruglevering.",
           "restore_settings": "Als de lader herstart en zijn instellingen verliest, worden de laadstroom en de vrijgave weer op hun laatste waarde gezet. Het laden kan dan vanzelf weer starten.",
           "watchdog_enabled": "Laat de lader zelf de stroom beperken als Home Assistant niet meer reageert. Aanbevolen bij laden op zonne-energie en load balancing.",
           "watchdog_current": "De laadstroom die geldt nadat de watchdog is verlopen.",
@@ -76,6 +101,9 @@
     }
   },
   "device": {
+    "load_management": {
+      "name": "Lastbeheer"
+    },
     "charging_point": {
       "name": "Laadpunt {number}"
     }
@@ -100,6 +128,9 @@
       },
       "grid_limit": {
         "name": "Limiet netvermogen"
+      },
+      "reserved_power": {
+        "name": "Gereserveerd vermogen"
       }
     },
     "select": {
@@ -113,6 +144,12 @@
       }
     },
     "sensor": {
+      "available_power": {
+        "name": "Beschikbaar om te laden"
+      },
+      "charging_power": {
+        "name": "Laadvermogen"
+      },
       "cable_capacity": {
         "name": "Kabelcapaciteit"
       },
@@ -238,6 +275,9 @@
       },
       "grid_limit_enabled": {
         "name": "Netvermogen beperken"
+      },
+      "priority": {
+        "name": "Voorrang"
       },
       "reverse_meter": {
         "name": "Energiemeter omkeren"

@@ -7,8 +7,8 @@ Everything runs locally over Modbus/TCP: no cloud, no account, no MQTT broker.
 - Charging status in plain words: *waiting for release*, *waiting for vehicle*, *charging*, and so on
 - Power, current and voltage per phase, and a meter reading for the Energy dashboard
 - Set the charging current, and start or stop charging
-- **Solar charging**: only with surplus, or at least the minimum current and faster when the sun shines
-- Optional **grid limit**: charges slower when the rest of the house uses a lot of power
+- **[Load management](#load-management)** for all chargers in a building, also with separate controllers: a limit for the grid power, priority for the vehicle that you choose, and power in reserve for other machines
+- **Solar charging**, for each charging point: only with surplus, or at least the minimum current and faster when the sun shines
 - Optional **watchdog**: the charger lowers the current by itself when Home Assistant goes down
 - Finds all charging points by itself, including modules that are added later
 - English and Dutch
@@ -72,8 +72,6 @@ Or go to **Settings > Devices & services > Add integration** and search for *Pho
 | Option | Default | Meaning |
 | --- | --- | --- |
 | Current limit | Empty | Highest current that can be set from Home Assistant. The limit configured in the charger always applies as well. |
-| Grid power sensor | Empty | Needed for [solar charging](#solar-charging) and the [grid limit](#grid-limit). The sensor of your Energy dashboard is filled in, if there is one. |
-| Grid export sensor | Empty | For meters with a separate sensor for the power that you return to the grid |
 | Restore settings after the charger restarts | Off | See [Restoring settings](#restoring-settings). |
 | Use the watchdog | Off | See [Watchdog](#watchdog). |
 | Watchdog fallback current | 6 A | Charging current after the watchdog expires |
@@ -88,9 +86,7 @@ The charger is one device. Every extra charging point, such as a CHARX SEC-1000 
 | Charging current | Number | Maximum current the vehicle may use, from 6 A up to the limit of the charger |
 | Allow charging | Switch | Needs release mode *Modbus* |
 | In service* | Switch | Takes the charging point out of service. Needs release mode *Modbus*. |
-| Limit grid power, Grid power limit | Switch, number | Only with a grid power sensor. See [Grid limit](#grid-limit). |
-| Charging mode | Select | Only with a grid power sensor. See [Solar charging](#solar-charging). |
-| Charging limited | Binary sensor | On while the charger allows less than you want, because of solar charging or the grid limit |
+| Charging mode, Priority, Charging limited | Select, switch, binary sensor | Only with [load management](#load-management) |
 | Reverse energy meter | Switch | See [Reversed energy meter](#reversed-energy-meter) |
 | Unlock connector | Button | Only for charging points with a socket |
 | Status | Sensor | See [Charging status](#charging-status) |
@@ -120,7 +116,7 @@ Measurements need an energy meter that is configured in the charger. With more t
 
 ## Watchdog
 
-When solar charging, the grid limit or an automation changes the charging current, the last value stays active if Home Assistant crashes. With the watchdog on, the integration keeps telling the charger that Home Assistant is alive. When that stops, the charger switches to the fallback current by itself.
+When load management or an automation changes the charging current, the last value stays active if Home Assistant crashes. With the watchdog on, the integration keeps telling the charger that Home Assistant is alive. When that stops, the charger switches to the fallback current by itself.
 
 - The watchdog keeps running when Home Assistant stops or restarts. Choose a timeout that is longer than a normal restart if you do not want it to expire each time.
 - Disabling, reloading or removing the integration switches the watchdog off. Reloading switches it on again right away.
@@ -129,14 +125,57 @@ When solar charging, the grid limit or an automation changes the charging curren
 
 The watchdog only limits the charging current. It does not replace a circuit breaker, or the load management of the charger.
 
-## Solar charging
+## Load management
 
-Choose a **grid power sensor** in the options of the integration. This is the power that your whole house uses, including the charger, from your electricity meter. It has to be positive when you use power.
+Load management divides the power of one building between all your chargers, also when they have separate controllers that do not know each other. With one charger it is useful too, for solar charging or to stay below a limit.
 
-- If it becomes negative when you return power to the grid, that is all.
-- If your meter has a separate sensor for the power that you return, also choose that one as **grid export sensor**. Without it, solar charging does not work.
+1. Add your chargers to Home Assistant first. Extra controllers behind a *server* are found through that server, so only add the server.
+2. Add the integration once more, with **Settings > Devices & services > Add integration**, and choose **Load management for all chargers**.
+3. Choose the **grid power sensor**: the power that the whole building uses, including the chargers, from the electricity meter. It has to be positive when you use power. The sensor of your Energy dashboard is filled in, if there is one.
+4. If your meter has a separate sensor for the power that you return to the grid, also choose that one as **grid export sensor**. It is not needed if the first sensor becomes negative.
 
-Then choose a **Charging mode** on the device page:
+Nothing changes until you set a limit or another charging mode. The settings are in two places:
+
+| Where | Entity | Meaning |
+| --- | --- | --- |
+| *Load management* | Limit grid power, Grid power limit | See [Grid limit](#grid-limit) |
+| | Reserved power | Part of the limit that the chargers leave free, for a machine that starts suddenly |
+| | Available for charging, Charging power | What all chargers together may use, and what they use now |
+| Every charging point | Charging mode | See [Solar charging](#solar-charging) |
+| | Priority | See [Priority](#priority) |
+| | Charging limited | On while the vehicle gets less than you want |
+
+*Charging current* and *Allow charging* keep showing **what you want**. A vehicle never gets more than that. *Offered current* shows what it gets.
+
+> [!IMPORTANT]
+> Load management in Home Assistant reacts within seconds, not immediately, and depends on your network. It helps to avoid peaks, but **it does not protect a cable or a fuse**. Leave the load management of the chargers on, with the real value of the load circuit fuse, as the safety net below this. Also turn on the [watchdog](#watchdog) of every controller.
+
+Do not use it together with another system that controls the current, such as evcc or automations for the charging current. It adds up all phases, so it does not see that a single phase is overloaded. It has only been tested with simulated chargers and vehicles so far.
+
+### Grid limit
+
+Set **Grid power limit** and turn on **Limit grid power**. That is useful for a capacity tariff, where your highest peak determines the price, or for a small grid connection.
+
+- The current goes down with the next update when the building uses more, and up again after there was room for 30 seconds.
+- Vehicles share the power equally. What one of them cannot use goes to the others.
+- The charging standard does not allow less than 6 A. That is about 1.4 kW on one phase, and 4.1 kW on three phases. If there is not enough for everyone, the vehicles that arrived first charge, and the others wait for their turn.
+- A vehicle is paused after there was too little power for one to three minutes, and continues after there was enough for five minutes. This spares the contactor and the vehicle. Until it is paused, it uses 6 A.
+- Pausing needs release mode *Modbus*. In other modes, charging continues with 6 A.
+- If the sensor has no value for a minute, vehicles charge with at most 6 A.
+
+**Reserved power** keeps a part of the limit free. With a limit of 40 kW and a reserve of 10 kW, the chargers keep the total at or below 30 kW. A machine of 10 kW can then start without a peak. While it runs, the chargers make the reserve free again. If you do not want that, let an automation set the reserve to 0 as long as the machine runs.
+
+### Priority
+
+Turn on **Priority** for a charging point, and its vehicle gets everything that it can use before the others get anything. The others share what is left, or wait.
+
+- It turns off by itself when the vehicle leaves, so the next one does not get priority by accident. You can also turn it on before the vehicle arrives.
+- If more vehicles have priority, they share the power equally.
+- Priority does not change the charging mode: with *Solar only*, the vehicle gets the surplus first.
+
+### Solar charging
+
+Every charging point has its own **Charging mode**:
 
 | Mode | What it does |
 | --- | --- |
@@ -144,49 +183,11 @@ Then choose a **Charging mode** on the device page:
 | Minimum + solar | Always charges with at least 6 A, and faster when there is enough surplus |
 | Solar only | Only charges with surplus. Needs release mode *Modbus*, otherwise charging continues with 6 A. |
 
-- The charging standard does not allow less than 6 A. That is about 1.4 kW on one phase, and 4.1 kW on three phases.
 - *Solar only* starts after there was enough surplus for five minutes, and stops after there was too little for three minutes. During a cloud it can use some power from the grid.
-- *Charging current* and *Allow charging* keep showing **what you want**. Solar charging never goes above that, and does not start while *Allow charging* is off. *Offered current* shows what the vehicle gets.
+- The surplus is what is left after the building and the vehicles in *Fast* mode.
+- The grid limit also applies to every mode.
 - A home battery also wants the surplus. Which one gets it first depends on the battery.
 - If the sensor has no value for a minute, charging continues with 6 A. *Solar only* then stops three minutes later.
-- Do not use it together with another system that controls the current, such as evcc or your own automations.
-
-Automations can change the mode, for example to *Fast* when the price is low:
-
-```yaml
-actions:
-  - action: select.select_option
-    target:
-      entity_id: select.charx_sec_3000_charging_mode
-    data:
-      option: fast # or minimum_solar, solar
-```
-
-Solar charging has been tested with a simulated house and vehicle, but not with a real one yet.
-
-## Grid limit
-
-The grid limit keeps the power that your house takes from the grid below a value that you choose. That is useful with a capacity tariff, where your highest peak determines the price, or with a small grid connection.
-
-1. Choose a **grid power sensor** in the options, see [Solar charging](#solar-charging).
-2. Set **Grid power limit** on the device page.
-3. Turn on **Limit grid power**.
-
-How it works:
-
-- The charging current goes down right away when the house uses more, and goes up again after there was room for 30 seconds.
-- If there is not even room for 6 A for a minute, charging pauses. It continues after there was room for five minutes. Pausing needs release mode *Modbus*. In other modes, charging continues with 6 A.
-- It can be combined with every charging mode. *Charging current* and *Allow charging* keep showing what you want.
-- Vehicles that charge at the same time share the power equally.
-- If the sensor has no value for a minute, vehicles charge with at most 6 A.
-- All phases are added up. The limit does not protect a single phase.
-
-Also turn on the [watchdog](#watchdog), so the charger lowers the current if Home Assistant stops. Do not use the grid limit together with another system that controls the current, such as evcc or your own automations.
-
-> [!IMPORTANT]
-> The grid limit reacts within seconds, not immediately, and depends on your network and Home Assistant. It helps to avoid peaks. It does not replace a circuit breaker.
-
-This has been tested with a simulated house and vehicle, but not with a real one yet.
 
 ## Restoring settings
 
@@ -230,6 +231,36 @@ actions:
         {{ states('sensor.charx_sec_3000_session_energy') }} kWh.
 ```
 
+Give a vehicle priority when its driver uses a certain RFID card. Enable the *Last RFID card* sensor first:
+
+```yaml
+alias: Priority for the service van
+triggers:
+  - trigger: state
+    entity_id: sensor.charx_sec_3000_last_rfid_card
+    to: "0123ABCD"
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.charx_sec_3000_priority
+```
+
+Use the reserve for charging while the machine that it is for already runs:
+
+```yaml
+alias: Reserve power for the machine
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.machine_running
+    to: ["on", "off"]
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.load_management_reserved_power
+    data:
+      value: "{{ 0 if is_state('binary_sensor.machine_running', 'on') else 10 }}"
+```
+
 ## How data is updated
 
 The controller is read every 5 seconds. Settings that rarely change, such as the release mode, are read once a minute. To use your own schedule, turn off polling in the system options of the integration and use the `homeassistant.update_entity` action. **Do not do this with the watchdog on**, because the watchdog is restarted during an update.
@@ -240,6 +271,7 @@ The controller is read every 5 seconds. Settings that rarely change, such as the
 - The state of charge of the vehicle is not available. The controller has registers for it, but they always return 0 according to the manual.
 - Switching between one and three phases is not possible over Modbus.
 - Restarting the controller is not possible. Phoenix Contact removed this from Modbus in firmware 1.9.1, because it was a security problem (CVE-2026-44107).
+- There is one load management for all chargers in Home Assistant, so they have to be in the same building.
 - Modbus start registers have to be automatic (-1), or a multiple of 1000.
 
 ## Troubleshooting
@@ -256,7 +288,9 @@ The controller is read every 5 seconds. Settings that rarely change, such as the
 
 **The car does not charge after the charger restarted or was updated.** Check *Allow charging* and *Charging current*. After an update to firmware 1.9.5, the charging release was off and the current was at its highest value. The option [Restore settings after the charger restarts](#restoring-settings) can do this for you.
 
-**The charging current changes back.** Another system is also writing to the charger, such as load management, evcc or an old `modbus:` configuration in YAML. Let only one of them control the current.
+**The vehicle charges slower than *Charging current*.** If *Charging limited* is on, the [load management](#load-management) does this. Otherwise it can be the load management of the charger itself, or the vehicle.
+
+**The charging current changes back.** Another system is also writing to the charger, such as evcc or an old `modbus:` configuration in YAML. Let only one of them control the current.
 
 For everything else, turn on debug logging on the integration page, download the diagnostics and [open an issue](https://github.com/Modokodorodo/ha-phoenix-charx/issues).
 

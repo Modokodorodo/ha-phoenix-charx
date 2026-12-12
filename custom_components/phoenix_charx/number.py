@@ -15,14 +15,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .charx import MAX_CURRENT, MIN_CURRENT
-from .coordinator import CharxConfigEntry, CharxCoordinator
+from .const import CONF_GRID_LIMIT, CONF_RESERVED_POWER
+from .coordinator import AnyConfigEntry, is_load_management
 from .entity import (
-    CharxControllerEntity,
     CharxPointEntity,
     CharxPointEntityDescription,
+    LoadManagementEntity,
     async_setup_point_entities,
 )
-from .power_control import PowerControl
 
 PARALLEL_UPDATES = 1
 
@@ -42,30 +42,52 @@ NUMBERS: Final = (
     ),
 )
 
-GRID_LIMIT: Final = NumberEntityDescription(
-    key="grid_limit",
-    translation_key="grid_limit",
-    device_class=NumberDeviceClass.POWER,
-    entity_category=EntityCategory.CONFIG,
-    mode=NumberMode.BOX,
-    native_min_value=1,
-    native_max_value=100,
-    native_step=0.1,
-    native_unit_of_measurement=UnitOfPower.KILO_WATT,
+
+@dataclass(frozen=True, kw_only=True)
+class LoadManagementNumberDescription(NumberEntityDescription):
+    """Describe a number of the load management."""
+
+    power_attribute: str
+    """Where the load manager keeps the value in W."""
+    device_class: NumberDeviceClass = NumberDeviceClass.POWER
+    entity_category: EntityCategory = EntityCategory.CONFIG
+    mode: NumberMode = NumberMode.BOX
+    native_max_value: float = 1000
+    native_step: float = 0.1
+    native_unit_of_measurement: str = UnitOfPower.KILO_WATT
+
+
+LOAD_MANAGEMENT_NUMBERS: Final = (
+    LoadManagementNumberDescription(
+        key=CONF_GRID_LIMIT,
+        translation_key="grid_limit",
+        native_min_value=1,
+        power_attribute="grid_limit",
+    ),
+    LoadManagementNumberDescription(
+        key=CONF_RESERVED_POWER,
+        translation_key="reserved_power",
+        native_min_value=0,
+        power_attribute="reserve",
+    ),
 )
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: CharxConfigEntry,
+    entry: AnyConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the numbers."""
+    if is_load_management(entry):
+        async_add_entities(
+            LoadManagementNumber(entry, entry.runtime_data, description)
+            for description in LOAD_MANAGEMENT_NUMBERS
+        )
+        return
     async_setup_point_entities(
         entry, async_add_entities, NUMBER_DOMAIN, NUMBERS, CharxChargingCurrent
     )
-    if (control := entry.runtime_data.power_control) is not None:
-        async_add_entities([CharxGridLimit(entry.runtime_data, control)])
 
 
 class CharxChargingCurrent(CharxPointEntity, NumberEntity):
@@ -93,17 +115,19 @@ class CharxChargingCurrent(CharxPointEntity, NumberEntity):
     @override
     def native_value(self) -> int:
         """Return the maximum charging current."""
-        if (control := self.coordinator.active_control) is not None:
-            return control.wish(self.point).max_current
+        if (manager := self.coordinator.load_manager) is not None:
+            return manager.wish(self.point).max_current
         return self.point.status.max_current
 
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set the maximum charging current."""
         current = int(value)
-        if (control := self.coordinator.active_control) is not None:
+        if (manager := self.coordinator.load_manager) is not None:
             await self.async_write(
-                control.async_set_wish(self.point, max_current=current)
+                manager.async_set_wish(
+                    self.coordinator.client, self.point, max_current=current
+                )
             )
             return
         await self.async_write(
@@ -112,21 +136,20 @@ class CharxChargingCurrent(CharxPointEntity, NumberEntity):
         )
 
 
-class CharxGridLimit(CharxControllerEntity, NumberEntity):
-    """The highest power that the house may use from the grid."""
+class LoadManagementNumber(LoadManagementEntity, NumberEntity):
+    """A setting of the load management."""
 
-    def __init__(self, coordinator: CharxCoordinator, control: PowerControl) -> None:
-        """Initialize the number."""
-        super().__init__(coordinator, GRID_LIMIT)
-        self._control = control
+    entity_description: LoadManagementNumberDescription
 
     @property
     @override
     def native_value(self) -> float:
-        """Return the limit."""
-        return self._control.grid_limit / 1000
+        """Return the value."""
+        value: float = getattr(self.manager, self.entity_description.power_attribute)
+        return value / 1000
 
     @override
     async def async_set_native_value(self, value: float) -> None:
-        """Change the limit."""
-        await self.coordinator.async_set_grid_limit(self._control, value)
+        """Change the value. Every charger follows with its next update."""
+        setattr(self.manager, self.entity_description.power_attribute, value * 1000)
+        self.async_store(value)

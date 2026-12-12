@@ -25,6 +25,8 @@ To test against the oldest supported Home Assistant, install `requirements_test_
 | `charx/` | Modbus client. Does not import Home Assistant, so it can become a separate library. |
 | `charx/const.py` | Register map |
 | `coordinator.py` | Polling, discovery of charging points, and the watchdog |
+| `load_management.py` | What every charging point may use, for all controllers together |
+| `allocation.py` | Dividing the power between vehicles. Does not import Home Assistant. |
 | `entity.py` | Base entities, and adding entities when they become available |
 | `sensor.py`, `number.py`, … | Entity descriptions |
 
@@ -32,7 +34,7 @@ All paths are in `custom_components/phoenix_charx`.
 
 ## Rules
 
-- **Never write to the charger during setup or an update**, except to restart the watchdog when the user turned it on.
+- **Never write to the charger during setup or an update**, except for what the user turned on: the watchdog, restoring settings and load management.
 - Never write a current below 6 A or above 80 A. The controller withdraws the charging release when that happens.
 - Write two different values to restart the watchdog. The controller ignores a repeated value.
 - Do not trust zeros. Registers that are not assigned read as 0 instead of returning an error.

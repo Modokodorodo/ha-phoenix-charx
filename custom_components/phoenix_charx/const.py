@@ -7,6 +7,9 @@ from typing import Final
 DOMAIN: Final = "phoenix_charx"
 LOGGER = logging.getLogger(__package__)
 
+# Unique ID of the config entry that divides the power between all controllers.
+LOAD_MANAGEMENT: Final = "load_management"
+
 MANUFACTURER: Final = "Phoenix Contact"
 
 SCAN_INTERVAL: Final = timedelta(seconds=5)
@@ -17,9 +20,9 @@ CONF_UNIT_ID: Final = "unit_id"
 CONF_CURRENT_LIMIT: Final = "current_limit"
 CONF_GRID_SENSOR: Final = "grid_sensor"
 CONF_GRID_EXPORT_SENSOR: Final = "grid_export_sensor"
-CONF_CHARGING_MODE: Final = "charging_mode"
 CONF_GRID_LIMIT: Final = "grid_limit"
 CONF_GRID_LIMIT_ENABLED: Final = "grid_limit_enabled"
+CONF_RESERVED_POWER: Final = "reserved_power"
 CONF_REVERSED_METERS: Final = "reversed_meters"
 CONF_RESTORE_SETTINGS: Final = "restore_settings"
 CONF_WATCHDOG_ENABLED: Final = "watchdog_enabled"

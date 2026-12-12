@@ -3,6 +3,35 @@
     "flow_title": "{name}",
     "step": {
       "user": {
+        "description": "What do you want to add?",
+        "menu_options": {
+          "controller": "Another charger",
+          "load_management": "Load management for all chargers"
+        }
+      },
+      "load_management": {
+        "description": "Divide the available power between all your chargers, with solar charging, a limit for the grid power and priority for the vehicle that you choose.",
+        "data": {
+          "grid_sensor": "Grid power sensor",
+          "grid_export_sensor": "Grid export sensor"
+        },
+        "data_description": {
+          "grid_sensor": "The power that the whole building uses from the grid, including the chargers, from the electricity meter. It has to be positive when you use power.",
+          "grid_export_sensor": "The power that the building returns to the grid. Needed for solar charging, unless the grid power sensor becomes negative when you return power."
+        }
+      },
+      "reconfigure_load_management": {
+        "description": "Change where the power of the building is measured.",
+        "data": {
+          "grid_sensor": "Grid power sensor",
+          "grid_export_sensor": "Grid export sensor"
+        },
+        "data_description": {
+          "grid_sensor": "The power that the whole building uses from the grid, including the chargers, from the electricity meter. It has to be positive when you use power.",
+          "grid_export_sensor": "The power that the building returns to the grid. Needed for solar charging, unless the grid power sensor becomes negative when you return power."
+        }
+      },
+      "controller": {
         "description": "Connect to a Phoenix Contact CHARX SEC-3xxx charging controller. Its Modbus server has to be running, and port 502 has to be open.",
         "data": {
           "host": "Host",
@@ -45,7 +74,7 @@
       "unknown": "Unexpected error",
       "already_configured": "Device is already configured",
       "another_device": "This is the address of another controller.",
-      "reconfigure_successful": "The connection was updated."
+      "reconfigure_successful": "The settings were changed."
     }
   },
   "options": {
@@ -53,8 +82,6 @@
       "init": {
         "data": {
           "current_limit": "Current limit",
-          "grid_sensor": "Grid power sensor",
-          "grid_export_sensor": "Grid export sensor",
           "restore_settings": "Restore settings after the charger restarts",
           "watchdog_enabled": "Use the watchdog",
           "watchdog_current": "Watchdog fallback current",
@@ -62,8 +89,6 @@
         },
         "data_description": {
           "current_limit": "The highest current that can be set from Home Assistant. Leave empty to use the limit configured in the charger.",
-          "grid_sensor": "The power that your house uses from the grid, from your electricity meter. With this sensor the charger can stay below a limit, or use solar power. It has to be positive when you use power.",
-          "grid_export_sensor": "The power that your house returns to the grid. Needed for solar charging, unless the grid power sensor becomes negative when you return power.",
           "restore_settings": "When the charger restarts and loses its settings, set the charging current and the charging release to their last values. Charging can then start again by itself.",
           "watchdog_enabled": "Let the charger limit the current by itself when Home Assistant stops responding. Recommended for solar charging and load balancing.",
           "watchdog_current": "The charging current that applies after the watchdog expires.",
@@ -76,6 +101,9 @@
     }
   },
   "device": {
+    "load_management": {
+      "name": "Load management"
+    },
     "charging_point": {
       "name": "Charging point {number}"
     }
@@ -100,6 +128,9 @@
       },
       "grid_limit": {
         "name": "Grid power limit"
+      },
+      "reserved_power": {
+        "name": "Reserved power"
       }
     },
     "select": {
@@ -113,6 +144,12 @@
       }
     },
     "sensor": {
+      "available_power": {
+        "name": "Available for charging"
+      },
+      "charging_power": {
+        "name": "Charging power"
+      },
       "cable_capacity": {
         "name": "Cable capacity"
       },
@@ -238,6 +275,9 @@
       },
       "grid_limit_enabled": {
         "name": "Limit grid power"
+      },
+      "priority": {
+        "name": "Priority"
       },
       "reverse_meter": {
         "name": "Reverse energy meter"

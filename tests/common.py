@@ -2,6 +2,8 @@
 
 from homeassistant.core import HomeAssistant
 
+from custom_components.phoenix_charx.const import DOMAIN, LOAD_MANAGEMENT
+
 try:
     from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 except ImportError:  # Home Assistant before 2026.11
@@ -31,7 +33,10 @@ class Clock:
         return self.now
 
     async def poll(self, seconds: float = 5) -> None:
-        """Move time forward, and do the update that is due by then."""
+        """Move time forward, and do the updates that are due by then."""
         self.now += seconds
         await self._entry.runtime_data.async_refresh()
+        for entry in self._hass.config_entries.async_loaded_entries(DOMAIN):
+            if entry is not self._entry and entry.unique_id != LOAD_MANAGEMENT:
+                await entry.runtime_data.async_refresh()
         await self._hass.async_block_till_done()

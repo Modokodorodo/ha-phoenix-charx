@@ -32,7 +32,7 @@ The [Integration Quality Scale](https://contributors.home-assistant.io/core/qual
 | test-coverage | Silver | 98% in total |
 | diagnostics | Gold | Without IP address, MAC addresses, serial numbers, RFID cards and vehicle IDs |
 | discovery, discovery-update-info | Gold | DHCP. A Modbus request checks that the device is a CHARX before the user sees it. |
-| dynamic-devices | Gold | New charging points appear within one update |
+| dynamic-devices | Gold | New charging points appear within one update, and take part in the load management |
 | repair-issues | Gold | Charging points that cannot be reached over Modbus |
 | stale-devices | Gold | Charging points that are gone can be deleted by the user |
 | strict-typing | Platinum | mypy in strict mode |

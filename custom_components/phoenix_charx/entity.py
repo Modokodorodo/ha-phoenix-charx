@@ -7,14 +7,15 @@ from typing import Any, override
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .charx import ChargingPoint, CharxError
-from .const import DOMAIN, MANUFACTURER
-from .coordinator import CharxConfigEntry, CharxCoordinator
+from .const import DOMAIN, LOAD_MANAGEMENT, MANUFACTURER
+from .coordinator import CharxConfigEntry, CharxCoordinator, LoadManagementConfigEntry
+from .load_management import LoadManager
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -58,6 +59,7 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
         super().__init__(coordinator)
         self.entity_description = description
         self.uid = uid
+        self._point = coordinator.data.points[uid]
         self._attr_unique_id = point_unique_id(coordinator, uid, description.key)
         if uid == coordinator.main_uid:
             # To the user, the controller and its own charging point are one charger.
@@ -75,8 +77,12 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
 
     @property
     def point(self) -> ChargingPoint:
-        """Return the charging point."""
-        return self.coordinator.data.points[self.uid]
+        """Return the charging point, also when it was lost after the last update.
+
+        Home Assistant asks for limits and options of unavailable entities too.
+        """
+        self._point = self.coordinator.data.points.get(self.uid, self._point)
+        return self._point
 
     @property
     @override
@@ -88,6 +94,58 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
         """Send a write request, and show the new status values right away."""
         await async_translate_errors(request)
         self.coordinator.async_set_status(self.uid, **changes)
+
+
+class LoadManagedPointEntity(CharxPointEntity):
+    """Base class for entities of a charging point that need the load management."""
+
+    def __init__(
+        self,
+        manager: LoadManager,
+        coordinator: CharxCoordinator,
+        uid: str,
+        description: CharxPointEntityDescription,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator, uid, description)
+        self.manager = manager
+
+
+class LoadManagementEntity(Entity):
+    """Base class for entities of the load management."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(
+        self,
+        entry: LoadManagementConfigEntry,
+        manager: LoadManager,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity."""
+        self.entity_description = description
+        self.manager = manager
+        self._entry = entry
+        self._attr_unique_id = f"{LOAD_MANAGEMENT}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            entry_type=DeviceEntryType.SERVICE,
+            identifiers={(DOMAIN, LOAD_MANAGEMENT)},
+            translation_key=LOAD_MANAGEMENT,
+        )
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Follow the load management."""
+        self.async_on_remove(self.manager.async_add_listener(self.async_write_ha_state))
+
+    @callback
+    def async_store(self, value: Any) -> None:
+        """Keep a setting in the config entry, under the key of this entity."""
+        self.hass.config_entries.async_update_entry(
+            self._entry, data={**self._entry.data, self.entity_description.key: value}
+        )
+        self.manager.async_update_listeners()
 
 
 async def async_translate_errors(request: Awaitable[None]) -> None:

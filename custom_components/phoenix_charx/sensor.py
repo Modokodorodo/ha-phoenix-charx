@@ -27,13 +27,15 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .charx import ChargerError, ChargingPoint, Controller, ReleaseMode
-from .coordinator import CharxConfigEntry, CharxCoordinator
+from .coordinator import AnyConfigEntry, CharxCoordinator, is_load_management
 from .entity import (
     CharxControllerEntity,
     CharxPointEntity,
     CharxPointEntityDescription,
+    LoadManagementEntity,
     async_setup_point_entities,
 )
+from .load_management import LoadManager
 
 PARALLEL_UPDATES = 0
 
@@ -88,6 +90,13 @@ class CharxPointSensorDescription(CharxPointEntityDescription, SensorEntityDescr
 
     value_fn: Callable[[ChargingPoint], StateType]
     attributes_fn: Callable[[ChargingPoint], Mapping[str, Any]] | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoadManagementSensorDescription(SensorEntityDescription):
+    """Describe a sensor of the load management."""
+
+    value_fn: Callable[[LoadManager], StateType]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -284,6 +293,27 @@ POINT_SENSORS: Final = (
     ),
 )
 
+LOAD_MANAGEMENT_SENSORS: Final = (
+    LoadManagementSensorDescription(
+        key="available_power",
+        translation_key="available_power",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda manager: manager.available_power,
+    ),
+    LoadManagementSensorDescription(
+        key="charging_power",
+        translation_key="charging_power",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda manager: manager.charging_power,
+    ),
+)
+
 # Totals only add something when there is more than one charging point.
 CONTROLLER_SENSORS: Final = (
     CharxControllerSensorDescription(
@@ -312,10 +342,17 @@ CONTROLLER_SENSORS: Final = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: CharxConfigEntry,
+    entry: AnyConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the sensors."""
+    if is_load_management(entry):
+        async_add_entities(
+            LoadManagementSensor(entry, entry.runtime_data, description)
+            for description in LOAD_MANAGEMENT_SENSORS
+        )
+        return
+
     coordinator = entry.runtime_data
     totals_added = False
 
@@ -376,3 +413,15 @@ class CharxControllerSensor(CharxControllerEntity, SensorEntity):
     def native_value(self) -> StateType:
         """Return the value of the sensor."""
         return self.entity_description.value_fn(self.coordinator.data.controller)
+
+
+class LoadManagementSensor(LoadManagementEntity, SensorEntity):
+    """A total of the chargers that share their power."""
+
+    entity_description: LoadManagementSensorDescription
+
+    @property
+    @override
+    def native_value(self) -> StateType:
+        """Return the value of the sensor."""
+        return self.entity_description.value_fn(self.manager)

@@ -55,7 +55,7 @@ async def test_user(
         DOMAIN, context={"source": SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
+    assert result["step_id"] == "controller"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input(charx, " 127.0.0.1 ")

@@ -1,18 +1,17 @@
 """Tests for the grid limit and solar charging."""
 
 from typing import Any
-from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
 import pytest
 
 from custom_components.phoenix_charx.const import (
-    CONF_CHARGING_MODE,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_LIMIT_ENABLED,
     CONF_GRID_SENSOR,
     DOMAIN,
+    LOAD_MANAGEMENT,
 )
 
 from .common import Clock, MockConfigEntry
@@ -23,17 +22,57 @@ EXPORT = "sensor.grid_export"
 DEVICE = "charx_sec_3000"
 CURRENT = f"number.{DEVICE}_charging_current"
 RELEASE = f"switch.{DEVICE}_allow_charging"
-LIMIT = f"number.{DEVICE}_grid_power_limit"
-ENABLE = f"switch.{DEVICE}_limit_grid_power"
+LIMIT = "number.load_management_grid_power_limit"
+ENABLE = "switch.load_management_limit_grid_power"
 MODE = f"select.{DEVICE}_charging_mode"
 LIMITED = f"binary_sensor.{DEVICE}_charging_limited"
 VOLTAGE = 230
 
 
 @pytest.fixture
-def entry_options() -> dict[str, object]:
-    """Choose a grid sensor."""
+def sensors() -> dict[str, str]:
+    """Return the sensors of the load management."""
     return {CONF_GRID_SENSOR: GRID}
+
+
+@pytest.fixture
+def management(hass: HomeAssistant, sensors: dict[str, str]) -> MockConfigEntry:
+    """Return the config entry of the load management."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Load management", unique_id=LOAD_MANAGEMENT, data=sensors
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+async def loaded(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    management: MockConfigEntry,
+    clock: Clock,
+) -> MockConfigEntry:
+    """Return the config entry of the charger, with the load management running."""
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def stored(
+    hass_storage: dict[str, Any], current: int, mode: str = "fast", **priority: bool
+) -> None:
+    """Pretend that Home Assistant was restarted."""
+    key = f"{DOMAIN}.{LOAD_MANAGEMENT}"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {
+            "wishes": {"AB12CD": {"max_current": current, "charging_release": True}},
+            "modes": {"AB12CD": mode},
+            "priority": priority,
+        },
+    }
 
 
 class House:
@@ -234,18 +273,17 @@ async def test_user_changes(hass: HomeAssistant, house: House) -> None:
     assert state(hass, RELEASE) == "off"
 
 
-async def test_turning_it_off(
-    hass: HomeAssistant, house: House, hass_storage: dict[str, Any]
-) -> None:
+async def test_turning_it_off(hass: HomeAssistant, house: House) -> None:
     """Test that the settings of the user return."""
     await enable(hass, house, 4)
     house.load = 5000
     await house.run(2)
     assert (house.current(), house.released()) == (6, False)
     await call(hass, ENABLE, "turn_off")
+    await house.step()
     assert (house.current(), house.released()) == (16, True)
     assert state(hass, CURRENT) == "16"
-    assert not [key for key in hass_storage if key.endswith("wishes")]
+    assert state(hass, LIMITED) == "off"
 
 
 async def test_unload(
@@ -279,18 +317,14 @@ async def test_home_assistant_stopped(
     hass: HomeAssistant,
     charx: FakeCharx,
     entry: MockConfigEntry,
+    management: MockConfigEntry,
     clock: Clock,
     hass_storage: dict[str, Any],
 ) -> None:
     """Test that a limited current is not mistaken for the wish of the user."""
-    hass_storage[f"{DOMAIN}.{entry.entry_id}.wishes"] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": f"{DOMAIN}.{entry.entry_id}.wishes",
-        "data": {"AB12CD": {"max_current": 18, "charging_release": True}},
-    }
+    stored(hass_storage, 18)
     hass.config_entries.async_update_entry(
-        entry, data={**entry.data, CONF_GRID_LIMIT_ENABLED: True}
+        management, data={**management.data, CONF_GRID_LIMIT_ENABLED: True}
     )
     charx.registers |= {1300: 0, 1301: 6}
     hass.states.async_set(GRID, "0", {"unit_of_measurement": "W"})
@@ -348,7 +382,7 @@ async def test_two_vehicles(
     house.vehicles = {1: 1, 2: 1}
     await enable(hass, house, 5)
     await house.run(3)
-    assert (house.current(1), house.current(2)) == (9, 9)  # 4500 / 2 / 230
+    assert (house.current(1), house.current(2)) == (10, 9)  # 4500 / 230
 
     # The second one is full, so the first one gets everything.
     house.vehicles = {1: 1}
@@ -411,52 +445,23 @@ async def test_restarted_charger(
     assert (house.current(), house.released()) == (15, True)
 
 
-async def test_suggested_sensor(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    """Test that the sensor of the Energy dashboard is suggested."""
-    hass.config_entries.async_update_entry(entry, options={})
-    hass.states.async_set("sensor.from_dashboard", "1")
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-    async def suggested() -> str | None:
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-        key = next(k for k in result["data_schema"].schema if k == CONF_GRID_SENSOR)
-        hass.config_entries.options.async_abort(result["flow_id"])
-        return (key.description or {}).get("suggested_value")
-
-    assert await suggested() is None
-    sources = [
-        {"type": "solar", "stat_rate": "sensor.solar"},
-        {"type": "grid"},
-        {"type": "grid", "stat_rate": "sensor.from_dashboard"},
-    ]
-    hass.config.components.add("energy")
-    with patch(
-        "custom_components.phoenix_charx.config_flow.async_get_manager",
-        AsyncMock(return_value=Mock(data={"energy_sources": sources})),
-    ):
-        assert await suggested() == "sensor.from_dashboard"
-        hass.config_entries.async_update_entry(entry, options={CONF_GRID_SENSOR: GRID})
-        assert await suggested() == GRID
-
-
 async def choose(hass: HomeAssistant, mode: str) -> None:
     """Choose a charging mode."""
     await call(hass, MODE, "select_option", option=mode)
 
 
 @pytest.mark.parametrize(
-    "entry_options",
+    "sensors",
     [
         {CONF_GRID_SENSOR: GRID},
         {CONF_GRID_SENSOR: GRID, CONF_GRID_EXPORT_SENSOR: EXPORT},
     ],
 )
 async def test_solar_day(
-    hass: HomeAssistant, charx: FakeCharx, house: House, entry_options: dict[str, str]
+    hass: HomeAssistant, charx: FakeCharx, house: House, sensors: dict[str, str]
 ) -> None:
     """Test a day with sun, with one and with two sensors."""
-    house.has_export_sensor = CONF_GRID_EXPORT_SENSOR in entry_options
+    house.has_export_sensor = CONF_GRID_EXPORT_SENSOR in sensors
     await house.run(0.5)
     assert state(hass, MODE) == "fast"
     await choose(hass, "solar")
@@ -529,9 +534,7 @@ async def test_minimum_and_solar(hass: HomeAssistant, house: House) -> None:
     assert (house.current(), house.released()) == (6, True)
 
 
-async def test_changing_the_mode(
-    hass: HomeAssistant, house: House, loaded: MockConfigEntry
-) -> None:
+async def test_changing_the_mode(hass: HomeAssistant, house: House) -> None:
     """Test that a choice of the user has no delay."""
     await house.run(0.5)
     await choose(hass, "solar")
@@ -543,9 +546,6 @@ async def test_changing_the_mode(
     await choose(hass, "fast")
     assert (house.current(), house.released()) == (16, True)
     assert state(hass, LIMITED) == "off"
-
-    await choose(hass, "solar")
-    assert loaded.data[CONF_CHARGING_MODE] == "solar"
 
 
 async def test_solar_with_grid_limit(hass: HomeAssistant, house: House) -> None:
@@ -583,20 +583,12 @@ async def test_still_paused_after_restart(
     hass: HomeAssistant,
     charx: FakeCharx,
     entry: MockConfigEntry,
+    management: MockConfigEntry,
     clock: Clock,
     hass_storage: dict[str, Any],
 ) -> None:
     """Test that charging does not start while the sensors are not there yet."""
-    key = f"{DOMAIN}.{entry.entry_id}.wishes"
-    hass_storage[key] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": key,
-        "data": {"AB12CD": {"max_current": 16, "charging_release": True}},
-    }
-    hass.config_entries.async_update_entry(
-        entry, data={**entry.data, CONF_CHARGING_MODE: "solar"}
-    )
+    stored(hass_storage, 16, "solar")
     charx.registers |= {1300: 0, 1301: 6}
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

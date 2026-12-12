@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from math import inf
 from time import monotonic
-from typing import Any, override
+from typing import Any, TypeIs, override
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -23,29 +23,24 @@ from .charx import (
     Controller,
 )
 from .const import (
-    CONF_CHARGING_MODE,
     CONF_CURRENT_LIMIT,
-    CONF_GRID_EXPORT_SENSOR,
-    CONF_GRID_LIMIT,
-    CONF_GRID_LIMIT_ENABLED,
-    CONF_GRID_SENSOR,
     CONF_RESTORE_SETTINGS,
     CONF_REVERSED_METERS,
     CONF_WATCHDOG_CURRENT,
     CONF_WATCHDOG_ENABLED,
     CONF_WATCHDOG_TIMEOUT,
     CONFIG_REFRESH_INTERVAL,
-    DEFAULT_GRID_LIMIT,
     DEFAULT_WATCHDOG_CURRENT,
     DEFAULT_WATCHDOG_TIMEOUT,
     DOMAIN,
     ISSUE_MISSING_CHARGING_POINTS,
+    LOAD_MANAGEMENT,
     LOGGER,
     MANUFACTURER,
     SCAN_INTERVAL,
     WATCHDOG_RESTARTS_PER_INTERVAL,
 )
-from .power_control import ChargingMode, PowerControl, wishes_store
+from .load_management import DATA_LOAD_MANAGER, LoadManager
 from .restore import SettingsKeeper, settings_store
 
 try:
@@ -55,6 +50,13 @@ except ImportError:  # pragma: no cover
     UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc, assignment]
 
 type CharxConfigEntry = ConfigEntry[CharxCoordinator]
+type LoadManagementConfigEntry = ConfigEntry[LoadManager]
+type AnyConfigEntry = CharxConfigEntry | LoadManagementConfigEntry
+
+
+def is_load_management(entry: ConfigEntry[Any]) -> TypeIs[LoadManagementConfigEntry]:
+    """Return whether this is the load management, instead of a controller."""
+    return entry.unique_id == LOAD_MANAGEMENT
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -110,30 +112,8 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             self.settings_keeper = SettingsKeeper(
                 self._settings_store, client, self.current_limit
             )
-        self._wishes_store = wishes_store(hass, entry.entry_id)
-        self.power_control: PowerControl | None = None
-        if sensor := options.get(CONF_GRID_SENSOR):
-            control = PowerControl(
-                hass,
-                client,
-                self._wishes_store,
-                sensor,
-                options.get(CONF_GRID_EXPORT_SENSOR),
-            )
-            control.grid_limit = (
-                entry.data.get(CONF_GRID_LIMIT, DEFAULT_GRID_LIMIT) * 1000
-            )
-            control.is_grid_limited = entry.data.get(CONF_GRID_LIMIT_ENABLED, False)
-            control.mode = ChargingMode(
-                entry.data.get(CONF_CHARGING_MODE, ChargingMode.FAST)
-            )
-            self.power_control = control
-
-    @property
-    def active_control(self) -> PowerControl | None:
-        """Return the control, if it decides about the settings of the charger."""
-        control = self.power_control
-        return control if control is not None and control.is_enabled else None
+        self.load_manager: LoadManager | None = hass.data.get(DATA_LOAD_MANAGER)
+        """Decides about the settings of all chargers, if the user added it."""
 
     @override
     async def _async_setup(self) -> None:
@@ -143,10 +123,6 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             await self._settings_store.async_remove()
         else:
             await self.settings_keeper.async_load()
-        if (control := self.active_control) is None:
-            await self._wishes_store.async_remove()
-        else:
-            await control.async_load()
 
     @override
     async def _async_update_data(self) -> CharxData:
@@ -156,6 +132,8 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         except UpdateFailed:
             if self.settings_keeper is not None:
                 self.settings_keeper.mark_unreachable()
+            if self.load_manager is not None:
+                self.load_manager.async_mark_unreachable(self.config_entry.entry_id)
             raise
 
     async def _async_read_all(self) -> CharxData:
@@ -163,9 +141,11 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             controller = await self.client.get_controller()
             await self._async_update_configs(controller.charging_point_count)
             points = await self._async_read_points()
-            if (control := self.active_control) is not None:
+            if self.load_manager is not None:
                 # Also puts back settings that were lost.
-                await control.async_process(points, monotonic())
+                await self.load_manager.async_process(
+                    self.config_entry.entry_id, self.client, points, monotonic()
+                )
             elif self.settings_keeper is not None:
                 await self.settings_keeper.async_process(points)
             if self.watchdog_enabled:
@@ -305,32 +285,6 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         self._async_store(CONF_REVERSED_METERS, sorted(self.reversed_meters))
         await self.async_refresh()
 
-    async def async_set_grid_limit(self, control: PowerControl, limit: float) -> None:
-        """Change the highest power from the grid in kW."""
-        control.grid_limit = limit * 1000
-        self._async_store(CONF_GRID_LIMIT, limit)
-        await self.async_refresh()
-
-    async def async_enable_grid_limit(
-        self, control: PowerControl, is_enabled: bool
-    ) -> None:
-        """Start or stop limiting the power from the grid."""
-        if not is_enabled and control.mode is ChargingMode.FAST:
-            await control.async_release(self.data.points)
-        control.is_grid_limited = is_enabled
-        self._async_store(CONF_GRID_LIMIT_ENABLED, is_enabled)
-        await self.async_refresh()
-
-    async def async_set_charging_mode(
-        self, control: PowerControl, mode: ChargingMode
-    ) -> None:
-        """Choose where the power for charging may come from."""
-        if mode is ChargingMode.FAST and not control.is_grid_limited:
-            await control.async_release(self.data.points)
-        control.set_mode(mode)
-        self._async_store(CONF_CHARGING_MODE, mode.value)
-        await self.async_refresh()
-
     @callback
     def _async_store(self, key: str, value: Any) -> None:
         """Keep a setting that is changed with an entity."""
@@ -345,7 +299,7 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             return
         point = replace(point, status=replace(point.status, **changes))
         self.data.points[uid] = point
-        if self.settings_keeper is not None and self.active_control is None:
+        if self.settings_keeper is not None and self.load_manager is None:
             self.settings_keeper.remember(uid, point.status)
         self.async_update_listeners()
 

@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Final, override
 
 from homeassistant.components.switch import (
@@ -15,16 +16,16 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .charx import ChargingPoint, CharxClient, ReleaseMode
-from .const import DOMAIN
-from .coordinator import CharxConfigEntry, CharxCoordinator
+from .const import CONF_GRID_LIMIT_ENABLED, DOMAIN
+from .coordinator import AnyConfigEntry, is_load_management
 from .entity import (
-    CharxControllerEntity,
     CharxPointEntity,
     CharxPointEntityDescription,
+    LoadManagedPointEntity,
+    LoadManagementEntity,
     async_setup_point_entities,
-    async_translate_errors,
 )
-from .power_control import PowerControl
+from .load_management import LoadManager
 
 PARALLEL_UPDATES = 1
 
@@ -69,8 +70,12 @@ REVERSE_METER: Final = CharxPointSwitchDescription(
     exists_fn=lambda point: point.config.has_energy_meter,
 )
 
+PRIORITY: Final = CharxPointSwitchDescription(
+    key="priority", translation_key="priority"
+)
+
 LIMIT_GRID: Final = SwitchEntityDescription(
-    key="grid_limit_enabled",
+    key=CONF_GRID_LIMIT_ENABLED,
     translation_key="grid_limit_enabled",
     entity_category=EntityCategory.CONFIG,
 )
@@ -78,10 +83,15 @@ LIMIT_GRID: Final = SwitchEntityDescription(
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: CharxConfigEntry,
+    entry: AnyConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the switches."""
+    if is_load_management(entry):
+        async_add_entities(
+            [CharxGridLimitSwitch(entry, entry.runtime_data, LIMIT_GRID)]
+        )
+        return
     async_setup_point_entities(
         entry, async_add_entities, SWITCH_DOMAIN, SWITCHES, CharxSwitch
     )
@@ -92,8 +102,14 @@ async def async_setup_entry(
         (REVERSE_METER,),
         CharxReverseMeterSwitch,
     )
-    if (control := entry.runtime_data.power_control) is not None:
-        async_add_entities([CharxGridLimitSwitch(entry.runtime_data, control)])
+    if (manager := entry.runtime_data.load_manager) is not None:
+        async_setup_point_entities(
+            entry,
+            async_add_entities,
+            SWITCH_DOMAIN,
+            (PRIORITY,),
+            partial(CharxPrioritySwitch, manager),
+        )
 
 
 class CharxSwitch(CharxPointEntity, SwitchEntity):
@@ -102,18 +118,18 @@ class CharxSwitch(CharxPointEntity, SwitchEntity):
     entity_description: CharxSwitchDescription
 
     @property
-    def _control(self) -> PowerControl | None:
-        """Return the power control, if it decides about this setting."""
+    def _manager(self) -> LoadManager | None:
+        """Return the load management, if it decides about this setting."""
         if self.entity_description.status_field != "charging_release":
             return None
-        return self.coordinator.active_control
+        return self.coordinator.load_manager
 
     @property
     @override
     def is_on(self) -> bool:
         """Return the state of the switch."""
-        if self._control is not None:
-            return self._control.wish(self.point).charging_release
+        if self._manager is not None:
+            return self._manager.wish(self.point).charging_release
         return self.entity_description.is_on_fn(self.point)
 
     @override
@@ -132,9 +148,11 @@ class CharxSwitch(CharxPointEntity, SwitchEntity):
                 translation_domain=DOMAIN, translation_key="release_mode_not_modbus"
             )
         description = self.entity_description
-        if self._control is not None:
+        if self._manager is not None:
             await self.async_write(
-                self._control.async_set_wish(self.point, charging_release=on)
+                self._manager.async_set_wish(
+                    self.coordinator.client, self.point, charging_release=on
+                )
             )
             return
         await self.async_write(
@@ -166,31 +184,45 @@ class CharxReverseMeterSwitch(CharxPointEntity, SwitchEntity):
         await self.coordinator.async_set_meter_reversed(self.uid, False)
 
 
-class CharxGridLimitSwitch(CharxControllerEntity, SwitchEntity):
-    """Keep the power from the grid below the limit."""
+class CharxPrioritySwitch(LoadManagedPointEntity, SwitchEntity):
+    """Give a vehicle power before the others, until it leaves."""
 
-    def __init__(self, coordinator: CharxCoordinator, control: PowerControl) -> None:
-        """Initialize the switch."""
-        super().__init__(coordinator, LIMIT_GRID)
-        self._power_control = control
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Return whether the charging point goes first."""
+        return self.manager.has_priority(self.uid)
+
+    @override
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Let this vehicle go first."""
+        await self.manager.async_set_priority(self.uid, True)
+        await self.coordinator.async_refresh()
+
+    @override
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Share the power equally again."""
+        await self.manager.async_set_priority(self.uid, False)
+        await self.coordinator.async_refresh()
+
+
+class CharxGridLimitSwitch(LoadManagementEntity, SwitchEntity):
+    """Keep the power from the grid below the limit."""
 
     @property
     @override
     def is_on(self) -> bool:
         """Return whether the power is limited."""
-        return self._power_control.is_grid_limited
+        return self.manager.is_grid_limited
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Start limiting."""
-        await self._async_enable(True)
+        """Start limiting. Every charger follows with its next update."""
+        self.manager.is_grid_limited = True
+        self.async_store(True)
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop limiting, and use the settings of the user again."""
-        await self._async_enable(False)
-
-    async def _async_enable(self, is_enabled: bool) -> None:
-        await async_translate_errors(
-            self.coordinator.async_enable_grid_limit(self._power_control, is_enabled)
-        )
+        self.manager.is_grid_limited = False
+        self.async_store(False)

@@ -71,7 +71,13 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 **A reversed meter is corrected by the user, not automatically.** Negative power could also be a vehicle that really delivers power. The correction is a switch for each charging point, because a charging park can have both. It is only applied in Home Assistant.
 
-**Solar charging and the grid limit are part of the integration.** An automation or blueprint cannot tell the difference between the current that the user wants and the one that fits at that moment, because the controller only has one register for it. The integration keeps the wishes itself. It goes down fast and up slowly, because the meter of the house and the one of the charger are never read at the same moment. Pausing takes longer, to spare the contactor and the vehicle. For solar power, it uses the median of the last 30 seconds.
+**Load management is part of the integration.** The load management of the controllers only divides power equally, and only within one server and its clients. It does not know other controllers, priorities or solar panels. An automation or blueprint cannot tell the difference between the current that the user wants and the one that fits at that moment, because the controller only has one register for it. The integration keeps the wishes itself. It goes down fast and up slowly, because the meter of the house and the one of the charger are never read at the same moment. Pausing takes longer, to spare the contactor and the vehicle. For solar power, it uses the median of the last 30 seconds.
+
+**Load management is a config entry of its own.** It belongs to the building, not to one controller. Every controller reports its charging points every 5 seconds, then a plan is made for all of them, and that controller only writes its own. A charger that cannot be reached is not in the plan, but its power is still on the meter of the building, so it is never given away to others.
+
+**Priority is strict, and ends when the vehicle leaves.** The vehicle that goes first gets everything it really uses, plus 2 A to find out if it can use more. The others are only paused if less than 6 A is left for them. It is bound to the visit of a vehicle, because most controllers do not know which vehicle it is.
+
+**First come, first served.** When there is not enough for the minimum of all vehicles, the ones that arrived first charge. The controllers disconnect the vehicle that charged the longest instead, which shares more fairly but switches more often.
 
 **The watchdog is optional.** It changes how the charger behaves without Home Assistant, so the user has to choose it. It survives a shutdown on purpose: that is what it is for.
 
@@ -96,7 +102,9 @@ This still has to be tested:
 - [ ] That a vehicle follows a new charging current, and stops and starts
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
-- [ ] Solar charging and the grid limit, with a real vehicle and electricity meter
+- [ ] Load management with real vehicles and a real electricity meter: the limit, the reserve, priority and solar charging
+- [ ] Load management together with the load management of the controllers
+- [ ] A client controller behind a server, and what happens when it is lost
 - [ ] Whether the controller stores every new charging current in its flash memory. It remembers the value after a restart, and solar charging can change it often.
 - [ ] Restoring settings that were really lost. A normal restart keeps them, so this can only be seen after something like a firmware update.
 - [ ] A meter that is installed in reverse: the sign of the power and the current, and what the energy counter does

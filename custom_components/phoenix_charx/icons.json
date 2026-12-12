@@ -16,6 +16,9 @@
       },
       "grid_limit": {
         "default": "mdi:transmission-tower"
+      },
+      "reserved_power": {
+        "default": "mdi:battery-lock"
       }
     },
     "select": {
@@ -29,6 +32,9 @@
       }
     },
     "sensor": {
+      "available_power": {
+        "default": "mdi:transmission-tower-export"
+      },
       "cable_capacity": {
         "default": "mdi:ev-plug-type2"
       },
@@ -87,6 +93,9 @@
       },
       "grid_limit_enabled": {
         "default": "mdi:transmission-tower"
+      },
+      "priority": {
+        "default": "mdi:priority-high"
       },
       "reverse_meter": {
         "default": "mdi:swap-horizontal"

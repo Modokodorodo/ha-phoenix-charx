@@ -17,6 +17,9 @@ These make the first release trustworthy.
 | --- | --- | --- | --- |
 | Switch between one and three phases for solar charging | Solar charging on three phases with less than 4.1 kW | Not possible over Modbus, and the charger needs a second contactor | L |
 | Blueprint for dynamic prices | Charge during the cheapest hours before a departure time | Price integration of the user | M |
+| Take turns | When there is not enough power for everyone, vehicles swap after some time instead of waiting until the first one leaves | A choice of how often, because every switch wears out the contactor | S |
+| Priority by card or vehicle | Priority without an automation, for the cards that are in a list | RFID cards or vehicle IDs, which identify a person | S |
+| Load management for more than one building | Chargers in different places in one Home Assistant | Choosing the chargers of each load management | S |
 | Grid limit per phase | Protects a three-phase connection when one phase is used a lot | Power or current sensors for each phase, and the phase rotation | M |
 | Use the quarter-hour average for the grid limit | Charges faster at the start of each quarter, because a capacity tariff uses the average | The average of the current quarter, which some meters send | M |
 | Site limit for load management (register 167) | One limit for several charging points, divided by the charger itself | Register 167 can be written since firmware 1.7.3. Needs a test with a load circuit. | M |
