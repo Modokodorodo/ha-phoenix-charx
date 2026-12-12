@@ -69,6 +69,8 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 **Restoring settings is optional and careful.** The controller does not tell that it restarted. The integration recognizes it by a lost connection, followed by a current that a user cannot have chosen on most chargers (0 A or 80 A). The current is written before the release, so charging never starts with the wrong current. It is off by default, because charging can start again without anybody asking for it, and because another system may do the same.
 
+**A reversed meter is corrected by the user, not automatically.** Negative power could also be a vehicle that really delivers power. The correction is a switch for each charging point, because a charging park can have both. It is only applied in Home Assistant.
+
 **The watchdog is optional.** It changes how the charger behaves without Home Assistant, so the user has to choose it. It survives a shutdown on purpose: that is what it is for.
 
 **Fixed polling interval of 5 seconds.** One update takes two short requests for a single charging point. That is fast enough for solar charging. Values that are constantly changing but rarely useful are disabled by default, to keep the database small.
@@ -93,6 +95,7 @@ This still has to be tested:
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
 - [ ] Restoring settings that were really lost. A normal restart keeps them, so this can only be seen after something like a firmware update.
+- [ ] A meter that is installed in reverse: the sign of the power and the current, and what the energy counter does
 - [ ] Taking a charging point out of service, and unlocking a connector
 - [ ] A three-phase charger, a charger with a socket, and an installation with more than one charging point
 - [ ] Other firmware than 1.9.1

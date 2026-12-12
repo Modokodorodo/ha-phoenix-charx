@@ -215,6 +215,9 @@
       },
       "charging_release": {
         "name": "Allow charging"
+      },
+      "reverse_meter": {
+        "name": "Reverse energy meter"
       }
     }
   },

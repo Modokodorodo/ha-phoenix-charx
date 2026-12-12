@@ -1,7 +1,7 @@
 """Typed models, decoded from raw Modbus registers."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import IntEnum
 import struct
 from typing import Self
@@ -205,6 +205,23 @@ class ChargingPointStatus:
             available=block.uint16(c.OFF_AVAILABILITY) == 1,
             watchdog_current=block.uint16(c.OFF_WATCHDOG_CURRENT),
             watchdog_timeout=block.uint16(c.OFF_WATCHDOG_TIMEOUT),
+        )
+
+    def with_reversed_meter(self) -> Self:
+        """Return the values for a meter that measures in the wrong direction.
+
+        Power gets the opposite sign. Not every meter gives a sign to the current,
+        and a counter only has one if it runs backwards, so those become positive.
+        """
+        l1, l2, l3 = (None if i is None else abs(i) for i in self.current)
+        return replace(
+            self,
+            # Subtracting from zero prevents a negative zero.
+            active_power=0 - self.active_power,
+            reactive_power=0 - self.reactive_power,
+            current=(l1, l2, l3),
+            energy=None if self.energy is None else abs(self.energy),
+            session_energy=abs(self.session_energy),
         )
 
     @property

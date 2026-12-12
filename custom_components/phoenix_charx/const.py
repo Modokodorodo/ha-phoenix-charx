@@ -15,6 +15,7 @@ CONFIG_REFRESH_INTERVAL: Final = 60.0
 
 CONF_UNIT_ID: Final = "unit_id"
 CONF_CURRENT_LIMIT: Final = "current_limit"
+CONF_REVERSED_METERS: Final = "reversed_meters"
 CONF_RESTORE_SETTINGS: Final = "restore_settings"
 CONF_WATCHDOG_ENABLED: Final = "watchdog_enabled"
 CONF_WATCHDOG_CURRENT: Final = "watchdog_current"

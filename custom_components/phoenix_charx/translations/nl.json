@@ -215,6 +215,9 @@
       },
       "charging_release": {
         "name": "Laden toestaan"
+      },
+      "reverse_meter": {
+        "name": "Energiemeter omkeren"
       }
     }
   },

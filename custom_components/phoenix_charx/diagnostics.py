@@ -7,9 +7,18 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_REVERSED_METERS
 from .coordinator import CharxConfigEntry
 
-TO_REDACT = {CONF_HOST, "evcc_id", "mac_eth0", "mac_eth1", "rfid", "uid"}
+TO_REDACT = {
+    CONF_HOST,
+    CONF_REVERSED_METERS,
+    "evcc_id",
+    "mac_eth0",
+    "mac_eth1",
+    "rfid",
+    "uid",
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -21,7 +30,13 @@ async def async_get_config_entry_diagnostics(
         {
             "entry": {"data": dict(entry.data), "options": dict(entry.options)},
             "controller": asdict(data.controller),
-            "charging_points": [asdict(point) for point in data.points.values()],
+            "charging_points": [
+                {
+                    **asdict(point),
+                    "meter_reversed": uid in entry.runtime_data.reversed_meters,
+                }
+                for uid, point in data.points.items()
+            ],
         },
         TO_REDACT,
     )

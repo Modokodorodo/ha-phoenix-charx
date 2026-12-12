@@ -84,6 +84,7 @@ The charger is one device. Every extra charging point, such as a CHARX SEC-1000 
 | Charging current | Number | Maximum current the vehicle may use, from 6 A up to the limit of the charger |
 | Allow charging | Switch | Needs release mode *Modbus* |
 | In service* | Switch | Takes the charging point out of service. Needs release mode *Modbus*. |
+| Reverse energy meter | Switch | See [Reversed energy meter](#reversed-energy-meter) |
 | Unlock connector | Button | Only for charging points with a socket |
 | Status | Sensor | See [Charging status](#charging-status) |
 | Power, Current L1–L3, Voltage L1–L3 | Sensor | L2 and L3 appear once they carry a voltage |
@@ -132,6 +133,16 @@ Normally, a charger remembers its charging current and charging release when it 
 - Leave it off if another system, such as evcc, already restores these settings.
 
 Restoring lost settings has only been tested with a simulated charger.
+
+## Reversed energy meter
+
+An energy meter that is installed in reverse shows a charging vehicle as a vehicle that delivers power: *Power* is negative. Turn on *Reverse energy meter*, under *Configuration* on the device page, to correct this in Home Assistant. Every charging point has its own switch.
+
+- It corrects the power and the current, and the total power of several charging points.
+- **The energy may not increase.** Meters usually count both directions separately, and Modbus only offers one counter. If *Energy* does not change while a vehicle is charging, create an [Integral helper](https://www.home-assistant.io/integrations/integration/) that uses *Power*, and use that in the Energy dashboard.
+- Nothing changes in the charger itself. Its load management, dashboard and OCPP backend still get the wrong values, so it is better to have an installer correct the wiring.
+
+This has only been tested with a simulated meter.
 
 ## Examples
 
@@ -201,6 +212,8 @@ The controller is read every 5 seconds. Settings that rarely change, such as the
 **"This only works when the release mode … is set to Modbus".** Something else decides about charging. Change the release mode in the web interface of the charger. With an OCPP backend you probably want to leave it as it is, and only change the charging current.
 
 **No power or energy sensors.** No energy meter is configured for the charging point in the web interface of the charger.
+
+**The power is negative while the car is charging.** See [Reversed energy meter](#reversed-energy-meter).
 
 **Not all charging points are found.** When one charging point has a Modbus start register that was set by hand, all of them need one.
 

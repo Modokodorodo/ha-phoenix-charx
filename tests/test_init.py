@@ -406,6 +406,7 @@ async def test_diagnostics(
     hass: HomeAssistant, charx: FakeCharx, loaded: MockConfigEntry, hass_client
 ) -> None:
     """Test that diagnostics are useful, but do not identify anyone."""
+    await loaded.runtime_data.async_set_meter_reversed("AB12CD", True)
     charx.set_text(1275, "04A1B2C3", 10)
     charx.set_text(1265, "EVCC1234", 10)
     await loaded.runtime_data.async_refresh()
@@ -419,6 +420,7 @@ async def test_diagnostics(
     data = (await response.json())["data"]
     assert data["controller"]["software_version"] == "1.9.1"
     assert data["charging_points"][0]["status"]["energy"] == 43210
+    assert data["charging_points"][0]["meter_reversed"] is True
     assert data["entry"]["data"][CONF_HOST] == "**REDACTED**"
     for secret in ("AB12CD", "04A1B2C3", "EVCC1234", "a8:74:1d"):
         assert secret not in raw

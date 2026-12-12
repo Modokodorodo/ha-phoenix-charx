@@ -25,6 +25,7 @@ from .charx import (
 from .const import (
     CONF_CURRENT_LIMIT,
     CONF_RESTORE_SETTINGS,
+    CONF_REVERSED_METERS,
     CONF_WATCHDOG_CURRENT,
     CONF_WATCHDOG_ENABLED,
     CONF_WATCHDOG_TIMEOUT,
@@ -82,6 +83,8 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         self._configs_read_at = 0.0
         self._expected_points: int | None = None
         self._last_energy: dict[str, int] = {}
+        self.reversed_meters: set[str] = set(entry.data.get(CONF_REVERSED_METERS, ()))
+        """UIDs of charging points with a meter that measures in reverse."""
         self._software_version: str | None = None
         self._watchdog_restarted_at: float | None = None
 
@@ -151,6 +154,10 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
 
         if controller.software_version != self._software_version:
             self._async_register_controller(controller)
+        if not self.reversed_meters.isdisjoint(points):
+            # The controller adds up the uncorrected values.
+            total = sum(point.status.active_power for point in points.values())
+            controller = replace(controller, total_power=total)
         return CharxData(controller=controller, points=points)
 
     async def _async_update_configs(self, expected: int) -> None:
@@ -191,6 +198,8 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
                 # The settings may not be complete either: read them again.
                 self._configs_read_at = -inf
                 continue
+            if config.uid in self.reversed_meters:
+                status = status.with_reversed_meter()
             points[config.uid] = ChargingPoint(
                 number=number,
                 config=config,
@@ -248,6 +257,21 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
                     number,
                     err,
                 )
+
+    async def async_set_meter_reversed(self, uid: str, is_reversed: bool) -> None:
+        """Correct the values of a meter from now on, or stop doing that."""
+        if is_reversed:
+            self.reversed_meters.add(uid)
+        else:
+            self.reversed_meters.discard(uid)
+        self.hass.config_entries.async_update_entry(
+            self.config_entry,
+            data={
+                **self.config_entry.data,
+                CONF_REVERSED_METERS: sorted(self.reversed_meters),
+            },
+        )
+        await self.async_refresh()
 
     @callback
     def async_set_status(self, uid: str, **changes: Any) -> None:

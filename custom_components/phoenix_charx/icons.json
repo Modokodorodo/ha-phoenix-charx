@@ -66,6 +66,9 @@
         "state": {
           "off": "mdi:pause-circle"
         }
+      },
+      "reverse_meter": {
+        "default": "mdi:swap-horizontal"
       }
     }
   }

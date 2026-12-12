@@ -27,7 +27,12 @@ PARALLEL_UPDATES = 1
 
 
 @dataclass(frozen=True, kw_only=True)
-class CharxSwitchDescription(CharxPointEntityDescription, SwitchEntityDescription):
+class CharxPointSwitchDescription(CharxPointEntityDescription, SwitchEntityDescription):
+    """Describe a switch that is not necessarily a setting of the charger."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class CharxSwitchDescription(CharxPointSwitchDescription):
     """Describe a switch of a charging point."""
 
     is_on_fn: Callable[[ChargingPoint], bool]
@@ -54,6 +59,13 @@ SWITCHES: Final = (
     ),
 )
 
+REVERSE_METER: Final = CharxPointSwitchDescription(
+    key="reverse_meter",
+    translation_key="reverse_meter",
+    entity_category=EntityCategory.CONFIG,
+    exists_fn=lambda point: point.config.has_energy_meter,
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -63,6 +75,13 @@ async def async_setup_entry(
     """Set up the switches."""
     async_setup_point_entities(
         entry, async_add_entities, SWITCH_DOMAIN, SWITCHES, CharxSwitch
+    )
+    async_setup_point_entities(
+        entry,
+        async_add_entities,
+        SWITCH_DOMAIN,
+        (REVERSE_METER,),
+        CharxReverseMeterSwitch,
     )
 
 
@@ -97,3 +116,26 @@ class CharxSwitch(CharxPointEntity, SwitchEntity):
             description.set_fn(self.coordinator.client, self.point.number, on),
             **{description.status_field: on},
         )
+
+
+class CharxReverseMeterSwitch(CharxPointEntity, SwitchEntity):
+    """Correct an energy meter that was installed in reverse.
+
+    Only Home Assistant uses this. Nothing is changed in the charger.
+    """
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Return whether the values are corrected."""
+        return self.uid in self.coordinator.reversed_meters
+
+    @override
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Correct the values."""
+        await self.coordinator.async_set_meter_reversed(self.uid, True)
+
+    @override
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Use the values of the meter as they are."""
+        await self.coordinator.async_set_meter_reversed(self.uid, False)

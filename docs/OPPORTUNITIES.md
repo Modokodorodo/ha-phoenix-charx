@@ -19,6 +19,7 @@ These make the first release trustworthy.
 | Blueprint for dynamic prices | Charge during the cheapest hours before a departure time | Price integration of the user | M |
 | Blueprint for load balancing | Lowers the current when the house uses a lot. Useful with a capacity tariff, such as in Flanders. | Meter integration of the user. Should require the watchdog. | M |
 | Site limit for load management (register 167) | One limit for several charging points, divided by the charger itself | Register 167 can be written since firmware 1.7.3. Needs a test with a load circuit. | M |
+| Detect a reversed energy meter | Tells the user when a vehicle is charging while the power is negative | Values of a charger that has this problem | S |
 | RFID event | Start automations when a card is presented, and know who is charging | Register X275 only holds the last card, so the same card twice is not visible. Since firmware 1.9.0 the integration could clear it through X308. That would also clear it for other systems, so it has to be optional. | S |
 | Session history | Energy, duration and card per session, with export for a company car | Storage, and a decision about privacy | M |
 
