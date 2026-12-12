@@ -77,6 +77,8 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 **Priority is strict, and ends when the vehicle leaves.** The vehicle that goes first gets everything it really uses, plus 2 A to find out if it can use more. The others are only paused if less than 6 A is left for them. It is bound to the visit of a vehicle, because most controllers do not know which vehicle it is.
 
+**Pausing a charger with OCPP is done with a current of 0 A, and only if the user allows it.** The charging release cannot be written in that mode. The manual says that a current below 6 A withdraws the release, and evcc [uses that](https://github.com/evcc-io/evcc/pull/23225) since 2025, tested on a charger in OCPP mode. [Veton advises against it](https://github.com/Veton-ev/Veton-EMS-Integration/blob/main/docs/ems-integration.md): a 0 that is left behind blocks the charger. That is why it is off by default, and why only a vehicle that is charging is paused. An empty charger always offers 6 A.
+
 **First come, first served.** When there is not enough for the minimum of all vehicles, the ones that arrived first charge. The controllers disconnect the vehicle that charged the longest instead, which shares more fairly but switches more often.
 
 **The watchdog is optional.** It changes how the charger behaves without Home Assistant, so the user has to choose it. It survives a shutdown on purpose: that is what it is for.
@@ -103,6 +105,8 @@ This still has to be tested:
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
 - [ ] Load management with real vehicles and a real electricity meter: the limit, the reserve, priority and solar charging
+- [ ] Pausing in release mode OCPP: if charging stops and continues, what the backend and the invoice show, if it works after the driver ends the session, and if the watchdog ends a current of 0 A
+- [ ] What `X300` reads in release mode OCPP
 - [ ] Load management together with the load management of the controllers
 - [ ] A client controller behind a server, and what happens when it is lost
 - [ ] Whether the controller stores every new charging current in its flash memory. It remembers the value after a restart, and solar charging can change it often.

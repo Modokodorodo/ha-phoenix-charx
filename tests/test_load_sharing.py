@@ -39,6 +39,7 @@ GRID = "sensor.grid_power"
 VOLTAGE = 230
 OTHER_MAC = "a8:74:1d:00:00:11"
 A, B, C = "AB12CD", "EF34GH", "JK56LM"
+OCPP = 4
 
 
 @dataclass
@@ -51,6 +52,8 @@ class Vehicle:
     phases: int = 3
     connected_time: int = 0
     is_there: bool = True
+    has_card: bool = True
+    """Whether the backend released it. Only used in release mode OCPP."""
 
     @property
     def base(self) -> int:
@@ -60,7 +63,8 @@ class Vehicle:
     @property
     def is_released(self) -> bool:
         """Return whether it may charge."""
-        return self.charx.registers[self.base + 300] == 1
+        registers = self.charx.registers
+        return registers[self.base + 300] == 1 and 6 <= registers[self.base + 301] <= 80
 
     @property
     def allowed(self) -> int:
@@ -69,6 +73,11 @@ class Vehicle:
 
     def charge(self) -> float:
         """Update the registers, and return the power in W."""
+        if self.charx.registers[self.base + 120] == OCPP:
+            # Seen from outside, the release depends on the current as well.
+            current = self.charx.registers[self.base + 301]
+            is_released = self.is_there and self.has_card and current >= 6
+            self.charx.registers[self.base + 300] = int(is_released)
         current = min(self.allowed, self.highest) if self.is_there else 0
         status = ("C2" if current else "B1") if self.is_there else "A1"
         self.connected_time = self.connected_time + 5 if self.is_there else 0
@@ -328,6 +337,115 @@ async def test_waiting_for_a_turn(hass: HomeAssistant, building: Building) -> No
     building.a.is_there = False
     await building.run(7)
     assert building.allowed[1:] == (7, 7)
+
+
+async def use_ocpp(hass: HomeAssistant, building: Building, pause: bool) -> None:
+    """Let a backend release the vehicles of the first controller."""
+    for address in (1120, 2120):
+        building.a.charx.registers[address] = OCPP
+    await building.run(1.5)  # The release mode is read once a minute
+    if pause:
+        await hass.services.async_call(
+            "switch",
+            "turn_on",
+            {"entity_id": "switch.load_management_pause_ocpp_chargers"},
+            blocking=True,
+        )
+    building.a.charx.writes.clear()
+
+
+async def test_ocpp_is_not_paused_by_default(
+    hass: HomeAssistant, building: Building
+) -> None:
+    """Test that a vehicle only gets slower when a backend is in charge."""
+    await use_ocpp(hass, building, pause=False)
+    building.load = 30_000
+    await building.run(5)
+    assert building.allowed == (6, 6, 0)
+    assert {value for _, value in building.a.charx.writes} <= set(range(6, 33))
+
+
+async def test_pausing_with_ocpp(hass: HomeAssistant, building: Building) -> None:
+    """Test that only the current is used, and that charging continues."""
+    await use_ocpp(hass, building, pause=True)
+    building.load = 30_000
+    await building.run(5)
+    assert building.allowed == (0, 0, 0)
+    assert building.a.charx.registers[1301] == 0
+    current = entity_id(hass, A, "number", "charging_current")
+    limited = entity_id(hass, A, "binary_sensor", "charging_limited")
+    assert hass.states.get(current).state == "16"
+    assert hass.states.get(limited).state == "on"
+
+    building.load = 2000
+    await building.run(8)
+    assert sorted(building.allowed) == [9, 9, 10]
+    addresses = {address for address, _ in building.a.charx.writes}
+    assert addresses <= {1301, 2301}
+
+
+async def test_priority_with_ocpp(hass: HomeAssistant, building: Building) -> None:
+    """Test that a vehicle goes first in a mix of release modes."""
+    await use_ocpp(hass, building, pause=True)
+    building.load = 12_000  # 14 A left
+    await set_priority(hass, B)
+    await building.run(6)
+    assert building.allowed == (0, 14, 0)
+    assert building.b.charx.registers[1301] == 0
+
+
+async def test_card_is_always_accepted(hass: HomeAssistant, building: Building) -> None:
+    """Test that a charger without a vehicle is never blocked."""
+    await use_ocpp(hass, building, pause=True)
+    building.a.is_there = False
+    building.b.has_card = False
+    building.load = 30_000
+    await building.run(10)
+    for address in (1301, 2301):
+        assert building.a.charx.registers[address] == 6
+
+    # It starts after the card is presented, and is paused like the others.
+    building.b.has_card = True
+    await building.step()
+    await building.step()
+    assert building.b.allowed == 6
+    await building.run(2)
+    assert building.b.allowed == 0
+    # The next vehicle is not blocked by the one that was paused.
+    building.b.is_there = False
+    await building.run(0.5)
+    assert building.a.charx.registers[2301] == 6
+
+
+async def test_ocpp_still_paused_after_restart(
+    hass: HomeAssistant, building: Building, entry: MockConfigEntry
+) -> None:
+    """Test that a pause is recognized, and not taken for the wish of the user."""
+    await use_ocpp(hass, building, pause=True)
+    building.load = 30_000
+    await building.run(5)
+    manager = entry.runtime_data.load_manager
+    manager._limits.clear()
+    await building.run(2)
+    assert building.allowed == (0, 0, 0)
+    assert hass.states.get(entity_id(hass, A, "number", "charging_current")).state == (
+        "16"
+    )
+
+    # A current of zero from before the load management is not a wish.
+    manager._wishes.clear()
+    manager._limits.clear()
+    await building.step()
+    assert manager._wishes[A].max_current == 32
+
+    await hass.services.async_call(
+        "switch",
+        "turn_off",
+        {"entity_id": "switch.load_management_pause_ocpp_chargers"},
+        blocking=True,
+    )
+    await building.run(0.5)
+    assert building.allowed == (6, 6, 0)
 
 
 async def test_vehicle_that_arrives(hass: HomeAssistant, building: Building) -> None:

@@ -94,6 +94,9 @@
       "grid_limit_enabled": {
         "default": "mdi:transmission-tower"
       },
+      "pause_ocpp": {
+        "default": "mdi:pause-octagon"
+      },
       "priority": {
         "default": "mdi:priority-high"
       },

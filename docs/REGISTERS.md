@@ -22,6 +22,7 @@ Seen on a real SEC-3000 with firmware 1.9.1:
 - A block of 76 registers (`X232`–`X307`) can be read with one request, in about 15 to 95 ms.
 - The energy of the last session (`X289`) stays after the vehicle leaves.
 - On a single-phase charger, voltage and current of L2 and L3 are 0.
+- `X301` can be written in every release mode. According to Veton, some firmware sets a value that was written to 0 again shortly after. With load management on, this integration then writes it again.
 - A new maximum current (`X301`) or charging release (`X300`) can be read back within 0.2 seconds.
 - **The watchdog timer (`X307`) counts down, and reads as 0 after it expires.** `X301` does not change when that happens.
 - **Writing the same value to `X307` twice does nothing.** The controller compares it with the last value that was written, not with the time that is left, so the watchdog expires even though it is written regularly. This is also the case after it has expired. This integration writes two different values each time, which always restarts it.

@@ -169,6 +169,14 @@ class CharxClient:
         _validate_current(current)
         await self._write_point(number, c.OFF_MAX_CURRENT, current)
 
+    async def pause(self, number: int) -> None:
+        """Withdraw the charging release without changing who decides about it.
+
+        This works in every release mode, because the controller withdraws the
+        release when the current is too low. Setting a normal current ends it.
+        """
+        await self._write_point(number, c.OFF_MAX_CURRENT, 0)
+
     async def set_charging_release(self, number: int, released: bool) -> None:
         """Allow or stop charging. Needs release mode Modbus."""
         await self._write_point(number, c.OFF_CHARGING_RELEASE, int(released))

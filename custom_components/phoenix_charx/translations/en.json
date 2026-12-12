@@ -276,6 +276,9 @@
       "grid_limit_enabled": {
         "name": "Limit grid power"
       },
+      "pause_ocpp": {
+        "name": "Pause OCPP chargers"
+      },
       "priority": {
         "name": "Priority"
       },

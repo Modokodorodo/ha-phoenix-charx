@@ -40,6 +40,8 @@ SOLAR_WINDOW: Final = 30.0
 # Starting and stopping often wears out the contactor, and some vehicles give up.
 RESUME_DELAY: Final = 300.0
 SENSOR_TIMEOUT: Final = 60.0
+# A current below the minimum withdraws the charging release in every release mode.
+PAUSED: Final = 0
 
 # A vehicle that uses less than it may for this long does not need the rest.
 UNUSED_DELAY: Final = 30.0
@@ -130,6 +132,8 @@ class LoadManager:
         """Highest power from the grid in W."""
         self.reserve = 0.0
         """Part of the limit in W that the chargers do not use."""
+        self.can_pause_ocpp = False
+        """Whether vehicles may be paused when something else releases them."""
 
         self._wishes: dict[str, Settings] = {}
         self._modes: dict[str, ChargingMode] = {}
@@ -232,7 +236,7 @@ class LoadManager:
         wish = self._wishes.get(point.config.uid)
         if wish is None:
             return Settings.from_status(point.status)
-        if point.config.release_mode is not ReleaseMode.MODBUS:
+        if not _is_released_here(point):
             # Something else decides about charging.
             return replace(wish, charging_release=point.status.charging_release)
         return wish
@@ -321,7 +325,7 @@ class LoadManager:
         for uid, point in points.items():
             self._active[uid] = Settings.from_status(point.status)
             if uid not in self._wishes:
-                self._wishes[uid] = self._active[uid]
+                self._wishes[uid] = _first_wish(point)
                 is_changed = True
             is_changed |= self._update_priority(uid, point)
         if is_changed:
@@ -373,7 +377,9 @@ class LoadManager:
                     current=min(max(active.max_current, MIN_CURRENT), MAX_CURRENT),
                     # It was paused before Home Assistant restarted.
                     is_paused=self.wish(point).charging_release
-                    and not active.charging_release,
+                    and not active.charging_release
+                    if _is_released_here(point)
+                    else self.can_pause_ocpp and active.max_current < MIN_CURRENT,
                 )
             if _is_charging(point):
                 self._limits[uid].power_per_ampere = _power_per_ampere(point)
@@ -437,6 +443,10 @@ class LoadManager:
                     # Do not start with power from the grid.
                     delay = 0
             limit.update_pause(has_room, now, delay)
+            if uid not in fitting and not _is_released_here(point):
+                # Never be in the way when somebody presents a card.
+                limit.is_paused = False
+                limit.low_since = None
 
         running = [r for r in requests if not self._is_blocked(points[r.uid])]
         currents = divide(running, grid, surplus, are_running=True)
@@ -523,15 +533,18 @@ class LoadManager:
 
     def _is_blocked(self, point: ChargingPoint) -> bool:
         """Return whether the vehicle has to wait for power."""
-        # In other release modes, the charger cannot be stopped from here.
-        return (
-            self._limits[point.config.uid].is_paused
-            and point.config.release_mode is ReleaseMode.MODBUS
+        return self._limits[point.config.uid].is_paused and (
+            _is_released_here(point) or self.can_pause_ocpp
         )
 
     def _needs_power(self, point: ChargingPoint) -> bool:
         """Return whether a vehicle is charging, or waiting for power."""
         status = point.status.vehicle_status
+        if not _is_released_here(point):
+            # Without a card, a vehicle waits for the backend and not for power.
+            return _is_charging(point) or (
+                status[0] in "BCD" and self._is_blocked(point)
+            )
         return self.wish(point).charging_release and (
             status[0] in "CD" or (status[0] == "B" and self._is_blocked(point))
         )
@@ -540,6 +553,8 @@ class LoadManager:
         wish = self.wish(point)
         if (limit := self._limits.get(point.config.uid)) is None:
             return wish
+        if not _is_released_here(point) and self._is_blocked(point):
+            return replace(wish, max_current=PAUSED)
         return Settings(
             max_current=min(wish.max_current, limit.current),
             charging_release=wish.charging_release and not limit.is_paused,
@@ -551,16 +566,15 @@ class LoadManager:
         """Write what is different. The current goes first."""
         uid = point.config.uid
         active = self._active.get(uid) or Settings.from_status(point.status)
-        if (
-            active.max_current != settings.max_current
-            and MIN_CURRENT <= settings.max_current <= MAX_CURRENT
-        ):
-            await client.set_max_current(point.number, settings.max_current)
+        if active.max_current != settings.max_current:
+            if settings.max_current == PAUSED:
+                await client.pause(point.number)
+            else:
+                await client.set_max_current(point.number, settings.max_current)
             active = replace(active, max_current=settings.max_current)
             self._active[uid] = active
-        if (
-            active.charging_release != settings.charging_release
-            and point.config.release_mode is ReleaseMode.MODBUS
+        if active.charging_release != settings.charging_release and _is_released_here(
+            point
         ):
             await client.set_charging_release(point.number, settings.charging_release)
             self._active[uid] = replace(
@@ -569,6 +583,19 @@ class LoadManager:
 
 
 DATA_LOAD_MANAGER: HassKey[LoadManager] = HassKey(f"{DOMAIN}.{LOAD_MANAGEMENT}")
+
+
+def _first_wish(point: ChargingPoint) -> Settings:
+    """Return the settings that are active now, with a current that is allowed."""
+    settings = Settings.from_status(point.status)
+    if MIN_CURRENT <= settings.max_current <= MAX_CURRENT:
+        return settings
+    return replace(settings, max_current=_highest_current(point))
+
+
+def _is_released_here(point: ChargingPoint) -> bool:
+    """Return whether Home Assistant decides about charging, and not a backend."""
+    return point.config.release_mode is ReleaseMode.MODBUS
 
 
 def _highest_current(point: ChargingPoint) -> int:

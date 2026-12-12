@@ -37,7 +37,7 @@ Check these settings in the web interface of the charger:
 
 1. **System Control > Status**: the Modbus server is running.
 2. **Network > Port Sharing**: port **502** is open.
-3. Only if you want to start and stop charging from Home Assistant: set **Release Mode** of the charging point to **Modbus**. The charging current and all sensors work in every release mode.
+3. Only if Home Assistant has to decide who may charge: set **Release Mode** of the charging point to **Modbus**. **Leave it on OCPP if drivers use a card, or if a backend handles the billing.** The charging current, all sensors and [load management](#chargers-with-ocpp) work in every release mode.
 
 Restart the Modbus server, or the controller, after changing any of these.
 
@@ -140,6 +140,7 @@ Nothing changes until you set a limit or another charging mode. The settings are
 | --- | --- | --- |
 | *Load management* | Limit grid power, Grid power limit | See [Grid limit](#grid-limit) |
 | | Reserved power | Part of the limit that the chargers leave free, for a machine that starts suddenly |
+| | Pause OCPP chargers | See [Chargers with OCPP](#chargers-with-ocpp) |
 | | Available for charging, Charging power | What all chargers together may use, and what they use now |
 | Every charging point | Charging mode | See [Solar charging](#solar-charging) |
 | | Priority | See [Priority](#priority) |
@@ -160,7 +161,7 @@ Set **Grid power limit** and turn on **Limit grid power**. That is useful for a 
 - Vehicles share the power equally. What one of them cannot use goes to the others.
 - The charging standard does not allow less than 6 A. That is about 1.4 kW on one phase, and 4.1 kW on three phases. If there is not enough for everyone, the vehicles that arrived first charge, and the others wait for their turn.
 - A vehicle is paused after there was too little power for one to three minutes, and continues after there was enough for five minutes. This spares the contactor and the vehicle. Until it is paused, it uses 6 A.
-- Pausing needs release mode *Modbus*. In other modes, charging continues with 6 A.
+- In release mode *OCPP*, vehicles are only paused if you allow that. Otherwise they continue with 6 A. See [Chargers with OCPP](#chargers-with-ocpp).
 - If the sensor has no value for a minute, vehicles charge with at most 6 A.
 
 **Reserved power** keeps a part of the limit free. With a limit of 40 kW and a reserve of 10 kW, the chargers keep the total at or below 30 kW. A machine of 10 kW can then start without a peak. While it runs, the chargers make the reserve free again. If you do not want that, let an automation set the reserve to 0 as long as the machine runs.
@@ -173,6 +174,19 @@ Turn on **Priority** for a charging point, and its vehicle gets everything that 
 - If more vehicles have priority, they share the power equally.
 - Priority does not change the charging mode: with *Solar only*, the vehicle gets the surplus first.
 
+### Chargers with OCPP
+
+With OCPP, drivers present a card and the backend decides who may charge. Load management does not change that. It only decides how fast a vehicle charges, which works in every release mode. The same goes for chargers with a local allowlist.
+
+Without further settings, vehicles on these chargers never get less than 6 A. With many vehicles and little power, the total can then be higher than the grid limit. Turn on **Pause OCPP chargers** to let them wait as well:
+
+- The charging current in the controller is set to 0 A. According to the manual, the controller then withdraws the charging release. Charging continues when the current is 6 A or more again. The card does not have to be presented again, as long as the backend keeps the session open.
+- Only a vehicle that is charging is paused. A charger without a vehicle always offers 6 A, so it accepts a card as usual.
+- **Turn on the [watchdog](#watchdog) too.** If Home Assistant stops while a vehicle is paused, the current stays at 0 A, and nobody can charge there until Home Assistant is back. The watchdog should then allow the fallback current.
+
+> [!WARNING]
+> **Test this with one charger and one vehicle first**, and check the session and the invoice in your backend. evcc pauses CHARX chargers in the same way, but Veton, which builds chargers with these controllers, [advises against it](https://github.com/Veton-ev/Veton-EMS-Integration/blob/main/docs/ems-integration.md), because a value of 0 that is left behind blocks the charger. In this integration it has only been tested with simulated chargers. If your backend ends the session, or asks money for a vehicle that is connected but does not charge, leave it off.
+
 ### Solar charging
 
 Every charging point has its own **Charging mode**:
@@ -181,7 +195,7 @@ Every charging point has its own **Charging mode**:
 | --- | --- |
 | Fast | Charges with the current that you set |
 | Minimum + solar | Always charges with at least 6 A, and faster when there is enough surplus |
-| Solar only | Only charges with surplus. Needs release mode *Modbus*, otherwise charging continues with 6 A. |
+| Solar only | Only charges with surplus. With OCPP, this needs [Pause OCPP chargers](#chargers-with-ocpp), otherwise charging continues with 6 A. |
 
 - *Solar only* starts after there was enough surplus for five minutes, and stops after there was too little for three minutes. During a cloud it can use some power from the grid.
 - The surplus is what is left after the building and the vehicles in *Fast* mode.
@@ -267,7 +281,7 @@ The controller is read every 5 seconds. Settings that rarely change, such as the
 
 ## Known limitations
 
-- Starting and stopping is not possible when an OCPP backend, an allowlist or the dashboard of the charger decides about charging.
+- *Allow charging* does not work when an OCPP backend, an allowlist or the dashboard of the charger decides about charging.
 - The state of charge of the vehicle is not available. The controller has registers for it, but they always return 0 according to the manual.
 - Switching between one and three phases is not possible over Modbus.
 - Restarting the controller is not possible. Phoenix Contact removed this from Modbus in firmware 1.9.1, because it was a security problem (CVE-2026-44107).

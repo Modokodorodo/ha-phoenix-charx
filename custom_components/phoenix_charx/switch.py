@@ -16,7 +16,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .charx import ChargingPoint, CharxClient, ReleaseMode
-from .const import CONF_GRID_LIMIT_ENABLED, DOMAIN
+from .const import CONF_GRID_LIMIT_ENABLED, CONF_PAUSE_OCPP, DOMAIN
 from .coordinator import AnyConfigEntry, is_load_management
 from .entity import (
     CharxPointEntity,
@@ -74,10 +74,28 @@ PRIORITY: Final = CharxPointSwitchDescription(
     key="priority", translation_key="priority"
 )
 
-LIMIT_GRID: Final = SwitchEntityDescription(
-    key=CONF_GRID_LIMIT_ENABLED,
-    translation_key="grid_limit_enabled",
-    entity_category=EntityCategory.CONFIG,
+
+@dataclass(frozen=True, kw_only=True)
+class LoadManagementSwitchDescription(SwitchEntityDescription):
+    """Describe a switch of the load management."""
+
+    attribute: str
+    """Where the load manager keeps the setting."""
+
+
+LOAD_MANAGEMENT_SWITCHES: Final = (
+    LoadManagementSwitchDescription(
+        key=CONF_GRID_LIMIT_ENABLED,
+        translation_key="grid_limit_enabled",
+        entity_category=EntityCategory.CONFIG,
+        attribute="is_grid_limited",
+    ),
+    LoadManagementSwitchDescription(
+        key=CONF_PAUSE_OCPP,
+        translation_key="pause_ocpp",
+        entity_category=EntityCategory.CONFIG,
+        attribute="can_pause_ocpp",
+    ),
 )
 
 
@@ -89,7 +107,8 @@ async def async_setup_entry(
     """Set up the switches."""
     if is_load_management(entry):
         async_add_entities(
-            [CharxGridLimitSwitch(entry, entry.runtime_data, LIMIT_GRID)]
+            LoadManagementSwitch(entry, entry.runtime_data, description)
+            for description in LOAD_MANAGEMENT_SWITCHES
         )
         return
     async_setup_point_entities(
@@ -206,23 +225,28 @@ class CharxPrioritySwitch(LoadManagedPointEntity, SwitchEntity):
         await self.coordinator.async_refresh()
 
 
-class CharxGridLimitSwitch(LoadManagementEntity, SwitchEntity):
-    """Keep the power from the grid below the limit."""
+class LoadManagementSwitch(LoadManagementEntity, SwitchEntity):
+    """A setting of the load management. Chargers follow with their next update."""
+
+    entity_description: LoadManagementSwitchDescription
 
     @property
     @override
     def is_on(self) -> bool:
-        """Return whether the power is limited."""
-        return self.manager.is_grid_limited
+        """Return the setting."""
+        value: bool = getattr(self.manager, self.entity_description.attribute)
+        return value
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Start limiting. Every charger follows with its next update."""
-        self.manager.is_grid_limited = True
-        self.async_store(True)
+        """Turn the setting on."""
+        self._set(True)
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Stop limiting, and use the settings of the user again."""
-        self.manager.is_grid_limited = False
-        self.async_store(False)
+        """Turn the setting off."""
+        self._set(False)
+
+    def _set(self, is_on: bool) -> None:
+        setattr(self.manager, self.entity_description.attribute, is_on)
+        self.async_store(is_on)

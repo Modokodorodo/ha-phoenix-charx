@@ -16,6 +16,7 @@ from .const import (
     CONF_GRID_LIMIT,
     CONF_GRID_LIMIT_ENABLED,
     CONF_GRID_SENSOR,
+    CONF_PAUSE_OCPP,
     CONF_RESERVED_POWER,
     CONF_UNIT_ID,
     DEFAULT_GRID_LIMIT,
@@ -169,6 +170,7 @@ def _configure_manager(manager: LoadManager, entry: LoadManagementConfigEntry) -
     manager.grid_limit = data.get(CONF_GRID_LIMIT, DEFAULT_GRID_LIMIT) * 1000
     manager.reserve = data.get(CONF_RESERVED_POWER, 0) * 1000
     manager.is_grid_limited = data.get(CONF_GRID_LIMIT_ENABLED, False)
+    manager.can_pause_ocpp = data.get(CONF_PAUSE_OCPP, False)
 
 
 async def _async_stop_manager(hass: HomeAssistant) -> LoadManager | None:

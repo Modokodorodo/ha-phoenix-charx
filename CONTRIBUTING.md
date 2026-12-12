@@ -35,7 +35,7 @@ All paths are in `custom_components/phoenix_charx`.
 ## Rules
 
 - **Never write to the charger during setup or an update**, except for what the user turned on: the watchdog, restoring settings and load management.
-- Never write a current below 6 A or above 80 A. The controller withdraws the charging release when that happens.
+- Never write a current below 6 A or above 80 A, because the controller then withdraws the charging release. The only exception is `CharxClient.pause()`, which does that on purpose.
 - Write two different values to restart the watchdog. The controller ignores a repeated value.
 - Do not trust zeros. Registers that are not assigned read as 0 instead of returning an error.
 - Base unique IDs on the MAC address and the UID of the charging controller, never on the IP address or the number of the charging point.

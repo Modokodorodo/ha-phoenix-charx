@@ -276,6 +276,9 @@
       "grid_limit_enabled": {
         "name": "Netvermogen beperken"
       },
+      "pause_ocpp": {
+        "name": "OCPP-laders pauzeren"
+      },
       "priority": {
         "name": "Voorrang"
       },
