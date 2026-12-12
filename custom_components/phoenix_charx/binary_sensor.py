@@ -1,0 +1,86 @@
+"""Binary sensors for the Phoenix Contact CHARX integration."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Final, override
+
+from homeassistant.components.binary_sensor import (
+    DOMAIN as BINARY_SENSOR_DOMAIN,
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+    BinarySensorEntityDescription,
+)
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .charx import ChargingPoint
+from .coordinator import CharxConfigEntry
+from .entity import (
+    CharxPointEntity,
+    CharxPointEntityDescription,
+    async_setup_point_entities,
+)
+from .sensor import NOTICES
+
+PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class CharxBinarySensorDescription(
+    CharxPointEntityDescription, BinarySensorEntityDescription
+):
+    """Describe a binary sensor of a charging point."""
+
+    is_on_fn: Callable[[ChargingPoint], bool]
+
+
+BINARY_SENSORS: Final = (
+    CharxBinarySensorDescription(
+        key="vehicle_connected",
+        translation_key="vehicle_connected",
+        device_class=BinarySensorDeviceClass.PLUG,
+        is_on_fn=lambda point: point.status.vehicle_status[0] in "BCD",
+    ),
+    CharxBinarySensorDescription(
+        key="charging",
+        device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
+        is_on_fn=lambda point: point.status.vehicle_status in ("C2", "D2"),
+    ),
+    CharxBinarySensorDescription(
+        key="problem",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda point: (
+            bool(point.status.errors & ~NOTICES)
+            or point.status.vehicle_status.startswith("E")
+        ),
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: CharxConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the binary sensors."""
+    async_setup_point_entities(
+        entry,
+        async_add_entities,
+        BINARY_SENSOR_DOMAIN,
+        BINARY_SENSORS,
+        CharxBinarySensor,
+    )
+
+
+class CharxBinarySensor(CharxPointEntity, BinarySensorEntity):
+    """A binary sensor of a charging point."""
+
+    entity_description: CharxBinarySensorDescription
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Return the state of the binary sensor."""
+        return self.entity_description.is_on_fn(self.point)

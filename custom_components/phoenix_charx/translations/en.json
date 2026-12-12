@@ -1,0 +1,242 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "description": "Connect to a Phoenix Contact CHARX SEC-3xxx charging controller. Its Modbus server has to be running, and port 502 has to be open.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus unit ID"
+        },
+        "data_description": {
+          "host": "The IP address or hostname of the charging controller.",
+          "port": "The Modbus/TCP port. This is 502, unless a proxy or port forwarding is used.",
+          "unit_id": "The Modbus address of the controller. This is 1, unless a Modbus proxy is used."
+        }
+      },
+      "reconfigure": {
+        "description": "Change how Home Assistant connects to the charging controller.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus unit ID"
+        },
+        "data_description": {
+          "host": "The IP address or hostname of the charging controller.",
+          "port": "The Modbus/TCP port. This is 502, unless a proxy or port forwarding is used.",
+          "unit_id": "The Modbus address of the controller. This is 1, unless a Modbus proxy is used."
+        }
+      },
+      "discovery_confirm": {
+        "description": "Do you want to add the {name} at {host} to Home Assistant?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect. Check that the Modbus server of the controller is running, and that port 502 is open.",
+      "no_charging_points": "The controller answers, but has no charging points with Modbus registers.",
+      "not_supported": "This device answers, but it is not a supported CHARX controller.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "cannot_connect": "Failed to connect. Check that the Modbus server of the controller is running, and that port 502 is open.",
+      "no_charging_points": "The controller answers, but has no charging points with Modbus registers.",
+      "not_supported": "This device answers, but it is not a supported CHARX controller.",
+      "unknown": "Unexpected error",
+      "already_configured": "Device is already configured",
+      "another_device": "This is the address of another controller.",
+      "reconfigure_successful": "The connection was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "current_limit": "Current limit",
+          "watchdog_enabled": "Use the watchdog",
+          "watchdog_current": "Watchdog fallback current",
+          "watchdog_timeout": "Watchdog timeout"
+        },
+        "data_description": {
+          "current_limit": "The highest current that can be set from Home Assistant. Leave empty to use the limit configured in the charger.",
+          "watchdog_enabled": "Let the charger limit the current by itself when Home Assistant stops responding. Recommended for solar charging and load balancing.",
+          "watchdog_current": "The charging current that applies after the watchdog expires.",
+          "watchdog_timeout": "How long Home Assistant can be unreachable before the charger falls back. A restart of Home Assistant can take a few minutes."
+        }
+      }
+    },
+    "error": {
+      "above_current_limit": "This is higher than the current limit."
+    }
+  },
+  "device": {
+    "charging_point": {
+      "name": "Charging point {number}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "vehicle_connected": {
+        "name": "Vehicle"
+      }
+    },
+    "button": {
+      "unlock_connector": {
+        "name": "Unlock connector"
+      }
+    },
+    "number": {
+      "charging_current": {
+        "name": "Charging current"
+      }
+    },
+    "sensor": {
+      "cable_capacity": {
+        "name": "Cable capacity"
+      },
+      "charging_points": {
+        "name": "Charging points in use"
+      },
+      "charging_time": {
+        "name": "Charging time"
+      },
+      "connected_time": {
+        "name": "Connected time"
+      },
+      "current_l1": {
+        "name": "Current L1"
+      },
+      "current_l2": {
+        "name": "Current L2"
+      },
+      "current_l3": {
+        "name": "Current L3"
+      },
+      "duty_cycle": {
+        "name": "PWM duty cycle"
+      },
+      "energy": {
+        "name": "Energy"
+      },
+      "error": {
+        "name": "Error",
+        "state": {
+          "none": "None",
+          "temperature_too_high": "Temperature too high",
+          "temperature_derating": "Current reduced by temperature",
+          "configuration": "Configuration error",
+          "paused_by_load_management": "Paused by load management",
+          "event_actions": "Event actions unclear",
+          "rfid_reader": "RFID reader error",
+          "cable_13a_20a_rejected": "13 A or 20 A cable rejected",
+          "cable_13a_rejected": "13 A cable rejected",
+          "proximity_pilot": "Proximity pilot (PP) error",
+          "control_pilot": "Control pilot (CP) error",
+          "vehicle": "Vehicle error",
+          "locking": "Connector cannot be locked",
+          "unlocking": "Connector cannot be unlocked",
+          "lock_state_unknown": "Lock state unknown",
+          "overcurrent": "Overcurrent detected",
+          "energy_meter_communication": "No communication with energy meter",
+          "ventilation_rejected": "Vehicle requires ventilation",
+          "contactor": "Contactor error",
+          "vehicle_diode": "Vehicle diode error",
+          "power_supply": "Power supply error",
+          "residual_current": "Residual current detected",
+          "residual_current_self_test": "Residual current self-test failed",
+          "other": "Other"
+        },
+        "state_attributes": {
+          "active_errors": {
+            "name": "Active errors"
+          }
+        }
+      },
+      "evcc_id": {
+        "name": "Vehicle ID"
+      },
+      "iec_61851_state": {
+        "name": "IEC 61851 state"
+      },
+      "occupied_points": {
+        "name": "Occupied charging points"
+      },
+      "offered_current": {
+        "name": "Offered current"
+      },
+      "release_mode": {
+        "name": "Release mode",
+        "state": {
+          "dashboard": "Dashboard",
+          "local_allowlist": "Local allowlist",
+          "external_control": "External control",
+          "permanent": "Permanent",
+          "ocpp": "OCPP",
+          "modbus": "Modbus"
+        }
+      },
+      "rfid": {
+        "name": "Last RFID card"
+      },
+      "session_energy": {
+        "name": "Session energy"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "not_connected": "Not connected",
+          "waiting_for_release": "Waiting for release",
+          "waiting_for_vehicle": "Waiting for vehicle",
+          "paused_by_charger": "Paused by charger",
+          "charging": "Charging",
+          "error": "Error",
+          "out_of_service": "Out of service",
+          "initializing": "Initializing"
+        }
+      },
+      "total_power": {
+        "name": "Total power"
+      },
+      "voltage_l1": {
+        "name": "Voltage L1"
+      },
+      "voltage_l2": {
+        "name": "Voltage L2"
+      },
+      "voltage_l3": {
+        "name": "Voltage L3"
+      }
+    },
+    "switch": {
+      "available": {
+        "name": "In service"
+      },
+      "charging_release": {
+        "name": "Allow charging"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Cannot connect to the charging controller at {host}"
+    },
+    "invalid_response": {
+      "message": "Unexpected answer from the charging controller: {error}"
+    },
+    "no_charging_points": {
+      "message": "The charging controller does not report any charging points"
+    },
+    "release_mode_not_modbus": {
+      "message": "This only works when the release mode of the charging point is set to Modbus in the web interface of the charger"
+    },
+    "write_failed": {
+      "message": "The charging controller did not accept the request: {error}"
+    }
+  },
+  "issues": {
+    "missing_charging_points": {
+      "title": "Not all charging points of {name} can be reached",
+      "description": "The controller reports {expected} charging controllers, but only {found} can be read over Modbus.\n\nThis happens when a Modbus start register is assigned by hand to some, but not all, charging points. In the web interface of the charger, set the start register of every charging point to a multiple of 1000, or set all of them to automatic (-1). Restart the Modbus server, and then reload this integration.\n\nYou can ignore this message if one of the controllers is not used as a charging point."
+    }
+  }
+}

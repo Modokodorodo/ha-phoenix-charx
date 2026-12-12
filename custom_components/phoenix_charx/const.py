@@ -1,0 +1,29 @@
+"""Constants for the Phoenix Contact CHARX integration."""
+
+from datetime import timedelta
+import logging
+from typing import Final
+
+DOMAIN: Final = "phoenix_charx"
+LOGGER = logging.getLogger(__package__)
+
+MANUFACTURER: Final = "Phoenix Contact"
+
+SCAN_INTERVAL: Final = timedelta(seconds=5)
+# Settings such as the release mode are only changed by an installer.
+CONFIG_REFRESH_INTERVAL: Final = 60.0
+
+CONF_UNIT_ID: Final = "unit_id"
+CONF_CURRENT_LIMIT: Final = "current_limit"
+CONF_WATCHDOG_ENABLED: Final = "watchdog_enabled"
+CONF_WATCHDOG_CURRENT: Final = "watchdog_current"
+CONF_WATCHDOG_TIMEOUT: Final = "watchdog_timeout"
+
+DEFAULT_WATCHDOG_CURRENT: Final = 6
+DEFAULT_WATCHDOG_TIMEOUT: Final = 120
+MIN_WATCHDOG_TIMEOUT: Final = 30
+MAX_WATCHDOG_TIMEOUT: Final = 3600
+# Restart the watchdog three times per interval, so one lost request is harmless.
+WATCHDOG_RESTARTS_PER_INTERVAL: Final = 3
+
+ISSUE_MISSING_CHARGING_POINTS: Final = "missing_charging_points"

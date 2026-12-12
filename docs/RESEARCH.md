@@ -1,0 +1,100 @@
+# Research
+
+What CHARX SEC-3xxx controllers offer, what already exists, what it takes to publish an integration, and which choices followed from that. Written in December 2026.
+
+## Summary
+
+- **Modbus/TCP is the right basis.** It is the only interface that is fully documented in the public manual, supports both reading and control, and has a watchdog.
+- **New integrations belong in the Marketplace.** Since 1 December 2026, Home Assistant Core does not accept new integrations from contributors.
+- **Two comparable integrations exist.** Neither combines all charging points in one entry, a watchdog and automatic discovery.
+
+## Interfaces of the controller
+
+| Interface | Read | Control | Documentation | Remarks |
+| --- | --- | --- | --- | --- |
+| Modbus/TCP, port 502 | Yes | Yes | Complete, in the manual | No authentication |
+| MQTT, port 8883 | Yes | No | Separate document from Phoenix Contact | The controller is the broker. Push instead of polling, and more values, such as the temperature and ISO 15118 data. Encrypted, with a login. Writing is not allowed. |
+| REST | Yes | Yes | OpenAPI files from Phoenix Contact | Also reaches settings. Every request needs a login since firmware 1.9.1. |
+| OCPP 1.6J | Yes | Yes | In the manual | For a backend. Home Assistant could be one, through the separate OCPP integration. |
+
+MQTT looks attractive because it is push, but it cannot control anything, so Modbus would still be needed. MQTT and REST both changed in firmware 1.9.1: that version added the login to fix security problems. An integration that uses them has to deal with both situations, or require new firmware.
+
+## What already exists
+
+| Project | Approach | Difference with this integration |
+| --- | --- | --- |
+| [ha-charx3100](https://github.com/wilcostienezen/ha-charx3100) (MIT) | Modbus, one entry for all charging points | For the SEC-3100. Writes the last settings back after a reset of the controller. No watchdog, discovery or tests. |
+| [HA-Veton](https://github.com/Veton-ev/HA-Veton) (MIT) | Modbus, one entry per charging point | For Veton chargers. Always turns on the watchdog. Adds its own dashboard and a session log. |
+| [evcc](https://github.com/evcc-io/evcc/blob/master/charger/phoenix-charx.go) (MIT) | Modbus | A complete energy manager. Also used for LadeFoxx and Veton chargers. |
+
+No code was copied. These projects were used to compare the interpretation of the registers, and they agree with the manual.
+
+## Publishing
+
+- **Core** is closed for new integrations, except for the ones the project invites. Widely used Marketplace integrations can be invited. See [the announcement](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/).
+- **The Marketplace** is built into Home Assistant since 2026.11. It uses the HACS catalog.
+
+[Requirements of the catalog](https://www.hacs.xyz/docs/publish/include/):
+
+| Requirement | Status |
+| --- | --- |
+| Public GitHub repository with a description, topics and issues enabled | To do when the repository is created |
+| One integration in `custom_components/`, `hacs.json`, README | Done |
+| Manifest with `version`, `documentation`, `issue_tracker` and `codeowners` | Done |
+| `brand/icon.png` | Done, with original artwork because the logo of Phoenix Contact is a trademark |
+| License that is approved by the OSI | Done, MIT |
+| HACS action and hassfest pass without exceptions | Workflow is ready, runs on GitHub |
+| At least one full release | To do |
+| Pull request to `hacs/default`, by the owner or a major contributor | To do. The review can take months. Until then, users can add the repository by hand. |
+
+The catalog does not accept alpha or beta software, so control and the watchdog should first be tested with a vehicle.
+
+## Design choices
+
+**One entry per controller, one device per charging point.** The head controller gives access to all charging points, so the user only has to enter one address.
+
+**Identity comes from hardware.** Unique IDs are based on the MAC address and the UID of each charging controller. They survive a new IP address and a new start register.
+
+**Do not trust zeros.** The controller returns 0 for registers that are not assigned. Using those values would create charging points that do not exist, and an energy meter that drops to 0 and back, which would add the full meter reading to the Energy dashboard again.
+
+**The limit comes from the charger.** The slider for the charging current uses the maximum that the installer configured. The user can only lower it.
+
+**Explain instead of hide.** The *Allow charging* switch stays visible in other release modes, because it still shows a useful state. Using it gives an error that explains which setting to change.
+
+**The watchdog is restarted with two writes.** The controller ignores a value that is equal to the last one that was written. Nothing in the manual warns for this, and it was only found by testing on a real charger. See the [register map](REGISTERS.md#behavior-that-is-not-in-the-manual).
+
+**No restart button.** Older firmware can be restarted over Modbus. Phoenix Contact removed that in firmware 1.9.1, because everyone on the network could do it (CVE-2026-44107).
+
+**The watchdog is optional.** It changes how the charger behaves without Home Assistant, so the user has to choose it. It survives a shutdown on purpose: that is what it is for.
+
+**Fixed polling interval of 5 seconds.** One update takes two short requests for a single charging point. That is fast enough for solar charging. Values that are constantly changing but rarely useful are disabled by default, to keep the database small.
+
+**pymodbus with a version range.** Home Assistant ships with pymodbus for its own Modbus integration. A range avoids a conflict when that version changes. Versions 3.11.2, 3.13.1 and 3.16.3 were tested.
+
+**Home Assistant 2026.10 or newer.** That is the oldest version the tests run on.
+
+## Still to be verified on a real charger
+
+Tested on a CHARX SEC-3000 with firmware 1.9.1, with one single-phase charging point and **no vehicle connected**. The tests used the Modbus client of this integration, outside of Home Assistant.
+
+- [x] Reading all registers
+- [x] Changing the charging current, and withdrawing and giving the charging release
+- [x] The watchdog timer: keeping it running, letting it expire, and starting it again
+
+This still has to be tested:
+
+- [ ] All values while a vehicle is charging
+- [ ] That a vehicle follows a new charging current, and stops and starts
+- [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
+- [ ] The integration in a normal Home Assistant installation for a longer time
+- [ ] Taking a charging point out of service, and unlocking a connector
+- [ ] A three-phase charger, a charger with a socket, and an installation with more than one charging point
+- [ ] Other firmware than 1.9.1
+
+## Sources
+
+- Phoenix Contact, *UM EN CHARX SEC*, 109999_en_c09 (firmware 1.9.1), the release notes up to firmware 1.9.5, the list of MQTT topics and the OpenAPI files of the REST interface. All of them are in the download area of the controller on the website of Phoenix Contact.
+- The same manual, 109999_en_04 (firmware 1.5.1), [copy at TTI](https://www.tti.com/content/dam/tti-commons/supplier/phoenix-contact/doc/phoenix-contact-charx-control-modular-user-manual.pdf)
+- Home Assistant, [Publish a custom integration](https://contributors.home-assistant.io/marketplace/guides/integrations/) and [quality scale](https://contributors.home-assistant.io/core/quality-scale/rules/)
+- HACS, [publishing documentation](https://www.hacs.xyz/docs/publish/start/)
+- Veton, [EMS integration guide](https://github.com/Veton-ev/Veton-EMS-Integration)

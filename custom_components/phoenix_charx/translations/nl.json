@@ -1,0 +1,242 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "description": "Verbind met een Phoenix Contact CHARX SEC-3xxx laadcontroller. De Modbus-server moet draaien en poort 502 moet open staan.",
+        "data": {
+          "host": "Host",
+          "port": "Poort",
+          "unit_id": "Modbus unit-ID"
+        },
+        "data_description": {
+          "host": "Het IP-adres of de hostnaam van de laadcontroller.",
+          "port": "De Modbus/TCP-poort. Dit is 502, tenzij er een proxy of port forwarding wordt gebruikt.",
+          "unit_id": "Het Modbus-adres van de controller. Dit is 1, tenzij er een Modbus-proxy wordt gebruikt."
+        }
+      },
+      "reconfigure": {
+        "description": "Wijzig hoe Home Assistant verbinding maakt met de laadcontroller.",
+        "data": {
+          "host": "Host",
+          "port": "Poort",
+          "unit_id": "Modbus unit-ID"
+        },
+        "data_description": {
+          "host": "Het IP-adres of de hostnaam van de laadcontroller.",
+          "port": "De Modbus/TCP-poort. Dit is 502, tenzij er een proxy of port forwarding wordt gebruikt.",
+          "unit_id": "Het Modbus-adres van de controller. Dit is 1, tenzij er een Modbus-proxy wordt gebruikt."
+        }
+      },
+      "discovery_confirm": {
+        "description": "Wil je de {name} op {host} toevoegen aan Home Assistant?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan geen verbinding maken. Controleer of de Modbus-server van de controller draait en of poort 502 open staat.",
+      "no_charging_points": "De controller antwoordt, maar heeft geen laadpunten met Modbus-registers.",
+      "not_supported": "Dit apparaat antwoordt, maar het is geen ondersteunde CHARX-controller.",
+      "unknown": "Onverwachte fout"
+    },
+    "abort": {
+      "cannot_connect": "Kan geen verbinding maken. Controleer of de Modbus-server van de controller draait en of poort 502 open staat.",
+      "no_charging_points": "De controller antwoordt, maar heeft geen laadpunten met Modbus-registers.",
+      "not_supported": "Dit apparaat antwoordt, maar het is geen ondersteunde CHARX-controller.",
+      "unknown": "Onverwachte fout",
+      "already_configured": "Apparaat is al geconfigureerd",
+      "another_device": "Dit is het adres van een andere controller.",
+      "reconfigure_successful": "De verbinding is bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "current_limit": "Stroomlimiet",
+          "watchdog_enabled": "Watchdog gebruiken",
+          "watchdog_current": "Terugvalstroom watchdog",
+          "watchdog_timeout": "Time-out watchdog"
+        },
+        "data_description": {
+          "current_limit": "De hoogste stroom die vanuit Home Assistant kan worden ingesteld. Laat leeg om de limiet van de lader te gebruiken.",
+          "watchdog_enabled": "Laat de lader zelf de stroom beperken als Home Assistant niet meer reageert. Aanbevolen bij laden op zonne-energie en load balancing.",
+          "watchdog_current": "De laadstroom die geldt nadat de watchdog is verlopen.",
+          "watchdog_timeout": "Hoe lang Home Assistant onbereikbaar mag zijn voordat de lader terugvalt. Een herstart van Home Assistant kan enkele minuten duren."
+        }
+      }
+    },
+    "error": {
+      "above_current_limit": "Dit is hoger dan de stroomlimiet."
+    }
+  },
+  "device": {
+    "charging_point": {
+      "name": "Laadpunt {number}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "vehicle_connected": {
+        "name": "Voertuig"
+      }
+    },
+    "button": {
+      "unlock_connector": {
+        "name": "Stekker ontgrendelen"
+      }
+    },
+    "number": {
+      "charging_current": {
+        "name": "Laadstroom"
+      }
+    },
+    "sensor": {
+      "cable_capacity": {
+        "name": "Kabelcapaciteit"
+      },
+      "charging_points": {
+        "name": "Ladende laadpunten"
+      },
+      "charging_time": {
+        "name": "Laadtijd"
+      },
+      "connected_time": {
+        "name": "Verbindingstijd"
+      },
+      "current_l1": {
+        "name": "Stroom L1"
+      },
+      "current_l2": {
+        "name": "Stroom L2"
+      },
+      "current_l3": {
+        "name": "Stroom L3"
+      },
+      "duty_cycle": {
+        "name": "PWM-duty cycle"
+      },
+      "energy": {
+        "name": "Energie"
+      },
+      "error": {
+        "name": "Fout",
+        "state": {
+          "none": "Geen",
+          "temperature_too_high": "Temperatuur te hoog",
+          "temperature_derating": "Stroom verlaagd door temperatuur",
+          "configuration": "Configuratiefout",
+          "paused_by_load_management": "Gepauzeerd door lastbeheer",
+          "event_actions": "Event actions onduidelijk",
+          "rfid_reader": "Fout RFID-lezer",
+          "cable_13a_20a_rejected": "Kabel van 13 A of 20 A geweigerd",
+          "cable_13a_rejected": "Kabel van 13 A geweigerd",
+          "proximity_pilot": "Fout proximity pilot (PP)",
+          "control_pilot": "Fout control pilot (CP)",
+          "vehicle": "Voertuigfout",
+          "locking": "Stekker kan niet worden vergrendeld",
+          "unlocking": "Stekker kan niet worden ontgrendeld",
+          "lock_state_unknown": "Vergrendelstatus onbekend",
+          "overcurrent": "Overstroom gedetecteerd",
+          "energy_meter_communication": "Geen communicatie met energiemeter",
+          "ventilation_rejected": "Voertuig vereist ventilatie",
+          "contactor": "Contactorfout",
+          "vehicle_diode": "Diodefout voertuig",
+          "power_supply": "Voedingsfout",
+          "residual_current": "Aardlekstroom gedetecteerd",
+          "residual_current_self_test": "Zelftest aardlekstroom mislukt",
+          "other": "Overig"
+        },
+        "state_attributes": {
+          "active_errors": {
+            "name": "Actieve fouten"
+          }
+        }
+      },
+      "evcc_id": {
+        "name": "Voertuig-ID"
+      },
+      "iec_61851_state": {
+        "name": "IEC 61851-status"
+      },
+      "occupied_points": {
+        "name": "Bezette laadpunten"
+      },
+      "offered_current": {
+        "name": "Aangeboden stroom"
+      },
+      "release_mode": {
+        "name": "Vrijgavemodus",
+        "state": {
+          "dashboard": "Dashboard",
+          "local_allowlist": "Lokale allowlist",
+          "external_control": "Externe aansturing",
+          "permanent": "Permanent",
+          "ocpp": "OCPP",
+          "modbus": "Modbus"
+        }
+      },
+      "rfid": {
+        "name": "Laatste RFID-kaart"
+      },
+      "session_energy": {
+        "name": "Sessie-energie"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "not_connected": "Niet verbonden",
+          "waiting_for_release": "Wacht op vrijgave",
+          "waiting_for_vehicle": "Wacht op voertuig",
+          "paused_by_charger": "Gepauzeerd door lader",
+          "charging": "Laden",
+          "error": "Fout",
+          "out_of_service": "Buiten dienst",
+          "initializing": "Initialiseren"
+        }
+      },
+      "total_power": {
+        "name": "Totaal vermogen"
+      },
+      "voltage_l1": {
+        "name": "Spanning L1"
+      },
+      "voltage_l2": {
+        "name": "Spanning L2"
+      },
+      "voltage_l3": {
+        "name": "Spanning L3"
+      }
+    },
+    "switch": {
+      "available": {
+        "name": "In dienst"
+      },
+      "charging_release": {
+        "name": "Laden toestaan"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Kan geen verbinding maken met de laadcontroller op {host}"
+    },
+    "invalid_response": {
+      "message": "Onverwacht antwoord van de laadcontroller: {error}"
+    },
+    "no_charging_points": {
+      "message": "De laadcontroller meldt geen laadpunten"
+    },
+    "release_mode_not_modbus": {
+      "message": "Dit werkt alleen als de release mode van het laadpunt op Modbus staat in de webinterface van de lader"
+    },
+    "write_failed": {
+      "message": "De laadcontroller heeft het verzoek niet geaccepteerd: {error}"
+    }
+  },
+  "issues": {
+    "missing_charging_points": {
+      "title": "Niet alle laadpunten van {name} zijn bereikbaar",
+      "description": "De controller meldt {expected} laadcontrollers, maar slechts {found} zijn leesbaar via Modbus.\n\nDit gebeurt wanneer het Modbus-startregister bij sommige, maar niet alle laadpunten handmatig is ingesteld. Stel in de webinterface van de lader het startregister van elk laadpunt in op een veelvoud van 1000, of zet ze allemaal op automatisch (-1). Herstart de Modbus-server en herlaad daarna deze integratie.\n\nJe kunt deze melding negeren als een van de controllers niet als laadpunt wordt gebruikt."
+    }
+  }
+}

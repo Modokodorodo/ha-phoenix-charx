@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.coverage
+coverage.xml
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+uv.lock
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+.claude/
+
+# Personal YAML configuration
+/*_home_assistant_v1/
+
+# Documents of Phoenix Contact: copyrighted, so do not publish them
+/docs/Phoenix Contact Docs/

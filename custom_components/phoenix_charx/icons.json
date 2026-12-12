@@ -1,0 +1,72 @@
+{
+  "entity": {
+    "button": {
+      "unlock_connector": {
+        "default": "mdi:lock-open-variant"
+      }
+    },
+    "number": {
+      "charging_current": {
+        "default": "mdi:current-ac"
+      }
+    },
+    "sensor": {
+      "cable_capacity": {
+        "default": "mdi:ev-plug-type2"
+      },
+      "charging_points": {
+        "default": "mdi:ev-station"
+      },
+      "duty_cycle": {
+        "default": "mdi:square-wave"
+      },
+      "error": {
+        "default": "mdi:alert-circle",
+        "state": {
+          "none": "mdi:check-circle"
+        }
+      },
+      "evcc_id": {
+        "default": "mdi:car-info"
+      },
+      "iec_61851_state": {
+        "default": "mdi:state-machine"
+      },
+      "occupied_points": {
+        "default": "mdi:ev-plug-type2"
+      },
+      "release_mode": {
+        "default": "mdi:shield-key"
+      },
+      "rfid": {
+        "default": "mdi:card-account-details"
+      },
+      "status": {
+        "default": "mdi:ev-station",
+        "state": {
+          "charging": "mdi:battery-charging",
+          "error": "mdi:alert-circle",
+          "not_connected": "mdi:power-plug-off",
+          "out_of_service": "mdi:cancel",
+          "paused_by_charger": "mdi:pause-circle",
+          "waiting_for_release": "mdi:lock-clock",
+          "waiting_for_vehicle": "mdi:car-clock"
+        }
+      }
+    },
+    "switch": {
+      "available": {
+        "default": "mdi:ev-station",
+        "state": {
+          "off": "mdi:cancel"
+        }
+      },
+      "charging_release": {
+        "default": "mdi:play-circle",
+        "state": {
+          "off": "mdi:pause-circle"
+        }
+      }
+    }
+  }
+}

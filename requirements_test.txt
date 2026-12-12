@@ -1,0 +1,7 @@
+# The current Home Assistant release
+pytest-homeassistant==2026.12.2
+pymodbus==3.13.1
+mypy
+pytest-cov
+pytest-timeout
+ruff

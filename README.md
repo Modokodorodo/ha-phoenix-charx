@@ -1,0 +1,216 @@
+# Phoenix Contact CHARX for Home Assistant
+
+Monitor and control your EV charger from Home Assistant. This integration is made for [**e-RS**](https://e-rs.be/) chargers, and works with all chargers that have a Phoenix Contact **CHARX SEC-3xxx** charging controller inside, whatever the brand.
+
+Everything runs locally over Modbus/TCP: no cloud, no account, no MQTT broker.
+
+- Charging status in plain words: *waiting for release*, *waiting for vehicle*, *charging*, and so on
+- Power, current and voltage per phase, and a meter reading for the Energy dashboard
+- Set the charging current, and start or stop charging
+- Optional **watchdog**: the charger lowers the current by itself when Home Assistant goes down
+- Finds all charging points by itself, including modules that are added later
+- English and Dutch
+
+> [!NOTE]
+> This is an independent community project. It is not an official integration of e-RS or Phoenix Contact, and they do not provide support for it. Product and company names belong to their owners.
+
+## Supported devices
+
+This integration is made for the chargers of [e-RS](https://e-rs.be/), which use CHARX controllers. Because it talks to the controller itself, it is not tied to one brand of charger.
+
+| Device | Status |
+| --- | --- |
+| e-RS charger with a CHARX SEC-3000, firmware 1.9.1 | Reading, charging current, start/stop and the watchdog timer tested on a real charger, but not yet with a vehicle connected |
+| CHARX SEC-3050, SEC-3100, SEC-3150 | Same register map according to the manual, not tested yet |
+| CHARX SEC-1000 extension modules | Through the SEC-3xxx they are attached to, not tested yet |
+| Chargers of any brand with a CHARX SEC-3xxx inside | Should work, not tested yet |
+
+Not supported: the older EV Charge Control series (such as EM-CP-PP-ETH and EV-CC-AC1-M3), and CHARX DC charging controllers.
+
+Does it work on a controller that is not tested yet? Please [open an issue](https://github.com/Modokodorodo/ha-phoenix-charx/issues) so it can be added to this table.
+
+## Before you start
+
+Check these settings in the web interface of the charger:
+
+1. **System Control > Status**: the Modbus server is running.
+2. **Network > Port Sharing**: port **502** is open.
+3. Only if you want to start and stop charging from Home Assistant: set **Release Mode** of the charging point to **Modbus**. The charging current and all sensors work in every release mode.
+
+Restart the Modbus server, or the controller, after changing any of these.
+
+> [!WARNING]
+> Modbus has no password. Everyone who can reach port 502 can control your charger. Never open this port to the internet, and keep the firmware of the charger up to date: versions 1.9.1 and 1.9.5 fix security problems.
+
+<!-- ha-marketplace:exclude-start -->
+## Installation
+
+This integration needs Home Assistant 2026.10 or newer.
+
+1. Open the Marketplace (or HACS on older versions) and add `https://github.com/Modokodorodo/ha-phoenix-charx` as a custom repository of type *Integration*.
+2. Download **Phoenix Contact CHARX**, and restart Home Assistant if it asks you to.
+
+To install it by hand, copy `custom_components/phoenix_charx` to the `custom_components` folder of your configuration, and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
+
+## Configuration
+
+[![Start setting up the integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=phoenix_charx)
+
+Or go to **Settings > Devices & services > Add integration** and search for *Phoenix Contact CHARX*. Once the integration is installed, controllers can also be discovered on your network.
+
+| Field | Meaning |
+| --- | --- |
+| Host | IP address or hostname of the controller |
+| Port | Modbus/TCP port, normally 502 |
+| Modbus unit ID | Modbus address, normally 1 |
+
+### Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| Current limit | Empty | Highest current that can be set from Home Assistant. The limit configured in the charger always applies as well. |
+| Use the watchdog | Off | See [Watchdog](#watchdog). |
+| Watchdog fallback current | 6 A | Charging current after the watchdog expires |
+| Watchdog timeout | 120 s | How long Home Assistant can be unreachable |
+
+## Entities
+
+Each charging point is a device. Entities marked with * are disabled by default.
+
+| Entity | Type | Notes |
+| --- | --- | --- |
+| Charging current | Number | Maximum current the vehicle may use, from 6 A up to the limit of the charger |
+| Allow charging | Switch | Needs release mode *Modbus* |
+| In service* | Switch | Takes the charging point out of service. Needs release mode *Modbus*. |
+| Unlock connector | Button | Only for charging points with a socket |
+| Status | Sensor | See [Charging status](#charging-status) |
+| Power, Current L1–L3, Voltage L1–L3 | Sensor | L2 and L3 appear once they carry a voltage |
+| Energy | Sensor | Meter reading, for the Energy dashboard |
+| Session energy, Charging time, Connected time* | Sensor | Session energy keeps its value until the next session |
+| Offered current | Sensor | What the charger currently allows the vehicle to use |
+| Error, Release mode | Sensor | All active errors are in the `active_errors` attribute |
+| Vehicle, Charging, Problem | Binary sensor | |
+| Reactive power*, Apparent power*, PWM duty cycle*, Cable capacity*, IEC 61851 state* | Sensor | |
+| Last RFID card*, Vehicle ID* | Sensor | These can identify a person |
+
+Measurements need an energy meter that is configured in the charger. With more than one charging point, the controller also has sensors for the total power and the number of charging points in use.
+
+### Charging status
+
+| Status | IEC 61851 | Meaning |
+| --- | --- | --- |
+| Not connected | A1, A2 | No vehicle |
+| Waiting for release | B1 | Connected, but the charger does not allow charging |
+| Waiting for vehicle | B2 | The charger is ready, but the vehicle does not ask for power. It is full, or it has a schedule. |
+| Paused by charger | C1, D1 | The vehicle wants to charge, but the charger paused |
+| Charging | C2, D2 | |
+| Error | E0 | |
+| Out of service | F0 | |
+| Initializing | IN | |
+
+## Watchdog
+
+When an automation lowers or raises the charging current, for example to follow your solar panels, the last value stays active if Home Assistant crashes. With the watchdog on, the integration keeps telling the charger that Home Assistant is alive. When that stops, the charger switches to the fallback current by itself.
+
+- The watchdog keeps running when Home Assistant stops or restarts. Choose a timeout that is longer than a normal restart if you do not want it to expire each time.
+- Disabling, reloading or removing the integration switches the watchdog off. Reloading switches it on again right away.
+- While the fallback is active, *Charging current* still shows the value that was set before. The charger does not report that it fell back.
+- Do not use it together with another system that manages the same watchdog.
+
+The watchdog only limits the charging current. It does not replace a circuit breaker, or the load management of the charger.
+
+## Examples
+
+Tell me when the car is done:
+
+```yaml
+alias: Car has finished charging
+triggers:
+  - trigger: state
+    entity_id: sensor.charging_point_1_status
+    from: charging
+    to: waiting_for_vehicle
+    for: "00:05:00"
+actions:
+  - action: notify.notify
+    data:
+      message: >
+        The car is done. It used
+        {{ states('sensor.charging_point_1_session_energy') }} kWh.
+```
+
+Follow the solar panels with a single-phase charger. This needs a sensor for the power at your grid connection, here `sensor.grid_power`, in W and negative while you export:
+
+```yaml
+alias: Charge with solar power
+triggers:
+  - trigger: time_pattern
+    minutes: "/1"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.charging_point_1_charging
+    state: "on"
+  - condition: template
+    value_template: >
+      {{ has_value('sensor.grid_power')
+         and has_value('sensor.charging_point_1_power') }}
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.charging_point_1_charging_current
+    data:
+      value: >
+        {% set available = states('sensor.charging_point_1_power') | float
+                           - states('sensor.grid_power') | float %}
+        {% set maximum = state_attr('number.charging_point_1_charging_current', 'max') %}
+        {{ [6, [(available / 230) | int, maximum | int] | min] | max }}
+```
+
+The current cannot go below 6 A, because the charging standard does not allow it. Use the *Allow charging* switch to stop completely.
+
+## How data is updated
+
+The controller is read every 5 seconds. Settings that rarely change, such as the release mode, are read once a minute. To use your own schedule, turn off polling in the system options of the integration and use the `homeassistant.update_entity` action. **Do not do this with the watchdog on**, because the watchdog is restarted during an update.
+
+## Known limitations
+
+- Starting and stopping is not possible when an OCPP backend, an allowlist or the dashboard of the charger decides about charging.
+- The state of charge of the vehicle is not available. The controller has registers for it, but they always return 0 according to the manual.
+- Switching between one and three phases is not possible over Modbus.
+- Restarting the controller is not possible. Phoenix Contact removed this from Modbus in firmware 1.9.1, because it was a security problem (CVE-2026-44107).
+- Modbus start registers have to be automatic (-1), or a multiple of 1000.
+
+## Troubleshooting
+
+**Failed to connect.** Check the settings in [Before you start](#before-you-start). Newer firmware can have port 502 closed until you open it.
+
+**"This only works when the release mode … is set to Modbus".** Something else decides about charging. Change the release mode in the web interface of the charger. With an OCPP backend you probably want to leave it as it is, and only change the charging current.
+
+**No power or energy sensors.** No energy meter is configured for the charging point in the web interface of the charger.
+
+**Not all charging points are found.** When one charging point has a Modbus start register that was set by hand, all of them need one.
+
+**The charging current changes back.** Another system is also writing to the charger, such as load management, evcc or an old `modbus:` configuration in YAML. Let only one of them control the current.
+
+For everything else, turn on debug logging on the integration page, download the diagnostics and [open an issue](https://github.com/Modokodorodo/ha-phoenix-charx/issues).
+
+## Moving from a YAML `modbus:` configuration
+
+1. Remove the old `modbus:` and `template:` configuration of the charger, and restart Home Assistant.
+2. Add this integration.
+3. To keep your history and automations, rename the new entities to the entity IDs of the old ones.
+
+## Removing the integration
+
+Go to **Settings > Devices & services > Phoenix Contact CHARX**, open the menu of the entry and select **Delete**. Then remove the download from the Marketplace. The last charging current stays active in the charger.
+
+## More information
+
+- [Register map](docs/REGISTERS.md)
+- [Research: what the controllers offer, and why this integration works the way it does](docs/RESEARCH.md)
+- [Opportunities: ideas for later versions](docs/OPPORTUNITIES.md)
+- [Quality scale](docs/QUALITY_SCALE.md)
+- [Contributing](CONTRIBUTING.md)
+
+Licensed under the [MIT license](LICENSE).

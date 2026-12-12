@@ -1,0 +1,23 @@
+{
+  "domain": "phoenix_charx",
+  "name": "Phoenix Contact CHARX",
+  "categories": ["energy.ev_charging"],
+  "codeowners": ["@Modokodorodo"],
+  "config_flow": true,
+  "connectivity": ["modbus"],
+  "dhcp": [
+    {
+      "macaddress": "A8741D*"
+    },
+    {
+      "registered_devices": true
+    }
+  ],
+  "documentation": "https://github.com/Modokodorodo/ha-phoenix-charx",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Modokodorodo/ha-phoenix-charx/issues",
+  "loggers": ["pymodbus"],
+  "requirements": ["pymodbus>=3.11.2,<4"],
+  "version": "0.1.0"
+}

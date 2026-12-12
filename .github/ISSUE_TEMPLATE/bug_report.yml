@@ -1,0 +1,33 @@
+name: Report a problem
+description: Something does not work as described in the README
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller and firmware version
+      placeholder: CHARX SEC-3000, firmware 1.9.1
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Home Assistant and integration version
+      placeholder: Home Assistant 2026.12.2, integration 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        Attach the file from Settings > Devices & services > Phoenix Contact CHARX >
+        Download diagnostics. Addresses, serial numbers and RFID cards are removed
+        from it automatically.
+    validations:
+      required: true

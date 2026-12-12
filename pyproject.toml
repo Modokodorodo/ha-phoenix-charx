@@ -1,0 +1,55 @@
+[project]
+name = "ha-phoenix-charx"
+version = "0.1.0"
+description = "Home Assistant integration for Phoenix Contact CHARX SEC-3xxx charging controllers"
+requires-python = ">=3.14"
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["A", "ASYNC", "B", "C4", "D", "E", "F", "G", "I", "N", "PERF", "PIE", "PL", "PT", "PTH", "RET", "RUF", "SIM", "T20", "TC", "TRY", "UP", "W"]
+ignore = [
+  "D203",    # Conflicts with D211
+  "D213",    # Conflicts with D212
+  "D105",    # Magic methods need no docstring
+  "D107",    # __init__ needs no docstring
+  "E501",    # Line length is handled by the formatter
+  "PLR0913", # Number of arguments
+  "PLR2004", # Magic values in comparisons
+  "TC001",   # Type-checking blocks make the code harder to read
+  "TC002",
+  "TC003",
+  "TRY003",  # Messages outside the exception class
+  "TRY301",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR0915", "PLR0917", "D103"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components", "tests"]
+combine-as-imports = true
+split-on-trailing-comma = false
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+warn_unused_ignores = false
+files = ["custom_components"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+timeout = 30
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["custom_components/phoenix_charx"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 95
