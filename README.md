@@ -148,7 +148,7 @@ Then choose a **Charging mode** on the device page:
 - *Solar only* starts after there was enough surplus for five minutes, and stops after there was too little for three minutes. During a cloud it can use some power from the grid.
 - *Charging current* and *Allow charging* keep showing **what you want**. Solar charging never goes above that, and does not start while *Allow charging* is off. *Offered current* shows what the vehicle gets.
 - A home battery also wants the surplus. Which one gets it first depends on the battery.
-- If the sensor has no value for a minute, *Solar only* stops charging and *Minimum + solar* continues with 6 A.
+- If the sensor has no value for a minute, charging continues with 6 A. *Solar only* then stops three minutes later.
 - Do not use it together with another system that controls the current, such as evcc or your own automations.
 
 Automations can change the mode, for example to *Fast* when the price is low:
