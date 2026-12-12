@@ -9,7 +9,7 @@ You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
 ```bash
 uv venv --python 3.14
 uv pip install -r requirements_test.txt
-uv run --no-project pytest --cov
+uv run --no-project pytest --cov -p pytest_homeassistant
 uv run --no-project ruff check . && uv run --no-project ruff format --check .
 uv run --no-project mypy
 ```

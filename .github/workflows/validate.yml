@@ -51,6 +51,9 @@ jobs:
         include:
           - name: current
             requirements: requirements_test.txt
+            # Has to load before other plugins import httpx, which Home Assistant
+            # replaces. The default order depends on the file system.
+            arguments: -p pytest_homeassistant
           - name: minimum
             requirements: requirements_test_min.txt
     steps:
@@ -60,4 +63,4 @@ jobs:
           python-version: "3.14"
       - run: uv venv
       - run: uv pip install -r ${{ matrix.requirements }} pytest-cov pytest-timeout
-      - run: uv run --no-project pytest --cov
+      - run: uv run --no-project pytest --cov ${{ matrix.arguments }}
