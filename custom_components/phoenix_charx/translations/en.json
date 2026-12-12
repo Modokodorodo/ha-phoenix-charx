@@ -53,7 +53,7 @@
       "init": {
         "data": {
           "current_limit": "Current limit",
-          "restore_settings": "Restore settings after a restart",
+          "restore_settings": "Restore settings after the charger restarts",
           "watchdog_enabled": "Use the watchdog",
           "watchdog_current": "Watchdog fallback current",
           "watchdog_timeout": "Watchdog timeout"

@@ -1,6 +1,7 @@
 """Data update coordinator for the Phoenix Contact CHARX integration."""
 
 from dataclasses import dataclass, replace
+from math import inf
 from time import monotonic
 from typing import Any, override
 
@@ -186,12 +187,15 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         points: dict[str, ChargingPoint] = {}
         for number, config in self._configs.items():
             status = await self.client.get_point_status(number)
-            if status.is_valid:
-                points[config.uid] = ChargingPoint(
-                    number=number,
-                    config=config,
-                    status=self._check_energy(config.uid, status),
-                )
+            if not status.is_valid:
+                # The settings may not be complete either: read them again.
+                self._configs_read_at = -inf
+                continue
+            points[config.uid] = ChargingPoint(
+                number=number,
+                config=config,
+                status=self._check_energy(config.uid, status),
+            )
         return points
 
     def _check_energy(

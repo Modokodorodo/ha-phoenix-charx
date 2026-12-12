@@ -213,8 +213,13 @@ class ChargingPointStatus:
 
         Registers that are not assigned read as zero instead of returning an
         error. The vehicle status is never empty for an existing charging point.
+
+        While the controller starts, the vehicle status is there about two seconds
+        before the control registers. Those are never all zero after that.
         """
-        return bool(self.vehicle_status)
+        return bool(self.vehicle_status) and any(
+            (self.max_current, self.watchdog_current, self.watchdog_timeout)
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

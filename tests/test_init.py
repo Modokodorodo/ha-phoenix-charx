@@ -164,6 +164,55 @@ async def test_energy_never_drops_to_zero(
     assert hass.states.get(ENERGY).state == "61.46"
 
 
+async def test_controller_is_starting(
+    hass: HomeAssistant,
+    charx: FakeCharx,
+    loaded: MockConfigEntry,
+    clock: Clock,
+) -> None:
+    """Test the order in which a real controller fills its registers."""
+    release = "switch.charx_sec_3000_allow_charging"
+    current = "number.charx_sec_3000_charging_current"
+    release_mode = "sensor.charx_sec_3000_release_mode"
+    complete = dict(charx.registers)
+    control = dict.fromkeys((1300, 1301, 1304, 1306, 1307), 0)
+
+    charx.remove_point(1)
+    charx.registers[114] = 0
+    await clock.poll()
+    assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
+
+    for change in ({1120: 0}, {}, {1300: 1, 1304: 1}):
+        charx.registers = complete | control | change
+        await clock.poll()
+        for entity_id in (STATUS, release, current, release_mode):
+            assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+
+    charx.registers = complete
+    await clock.poll()
+    assert hass.states.get(release).state == "on"
+    assert hass.states.get(current).state == "16"
+    assert hass.states.get(release_mode).state == "modbus"
+
+
+async def test_second_point_is_starting(
+    hass: HomeAssistant,
+    charx: FakeCharx,
+    loaded: MockConfigEntry,
+    clock: Clock,
+) -> None:
+    """Test that incomplete settings of a module are not kept for a minute."""
+    charx.add_point(2, "EF34GH")
+    complete = dict(charx.registers)
+    charx.registers |= {2120: 0, 2301: 0, 2306: 0, 2307: 0}
+    await clock.poll()
+    assert hass.states.get(STATUS).state == "not_connected"
+    assert hass.states.get("sensor.charging_point_2_status") is None
+    charx.registers = complete
+    await clock.poll()
+    assert hass.states.get("sensor.charging_point_2_release_mode").state == "modbus"
+
+
 async def test_new_charging_point(
     hass: HomeAssistant,
     charx: FakeCharx,

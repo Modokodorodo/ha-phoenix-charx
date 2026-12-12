@@ -53,7 +53,7 @@
       "init": {
         "data": {
           "current_limit": "Stroomlimiet",
-          "restore_settings": "Instellingen herstellen na een herstart",
+          "restore_settings": "Instellingen herstellen nadat de lader herstart",
           "watchdog_enabled": "Watchdog gebruiken",
           "watchdog_current": "Terugvalstroom watchdog",
           "watchdog_timeout": "Time-out watchdog"

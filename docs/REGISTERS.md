@@ -26,6 +26,8 @@ Seen on a real SEC-3000 with firmware 1.9.1:
 - **The watchdog timer (`X307`) counts down, and reads as 0 after it expires.** `X301` does not change when that happens.
 - **Writing the same value to `X307` twice does nothing.** The controller compares it with the last value that was written, not with the time that is left, so the watchdog expires even though it is written regularly. This is also the case after it has expired. This integration writes two different values each time, which always restarts it.
 
+- **The registers are filled step by step while the controller starts.** Seen with firmware 1.9.5, about three minutes after a restart from the web interface: first everything reads 0, including the number of charging points. About 25 seconds later, the UID and vehicle status appear, and 1 to 2 seconds after that the release mode, `X300`, `X304`, and finally `X301`, `X306` and `X307`. This integration waits for the last ones.
+- `X300`, `X301`, `X306` and `X307` keep their values during such a restart.
 - After an update to firmware 1.9.5, `X300` was 0 and `X301` was 80. Before the update they were 1 and 16. `X306` and `X307` still had their old values.
 - **Energy values (`X250`, `X254`, `X258`) use 4 registers.** The manual lists them as 2, but the next value only starts 4 registers later, and on a real charger the meter reading was in the last of the 4.
 

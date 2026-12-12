@@ -79,10 +79,11 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 ## Still to be verified on a real charger
 
-Tested on a CHARX SEC-3000 with firmware 1.9.1, with one single-phase charging point and **no vehicle connected**. The tests used the Modbus client of this integration, outside of Home Assistant.
+Tested on a CHARX SEC-3000 with firmware 1.9.1, unless another version is mentioned, with one single-phase charging point and **no vehicle connected**. Most tests used the Modbus client of this integration, outside of Home Assistant.
 
 - [x] Reading all registers
 - [x] Changing the charging current, and withdrawing and giving the charging release
+- [x] A restart of the controller, with firmware 1.9.5 and the integration running in Home Assistant
 - [x] The watchdog timer: keeping it running, letting it expire, and starting it again
 
 This still has to be tested:
@@ -91,7 +92,7 @@ This still has to be tested:
 - [ ] That a vehicle follows a new charging current, and stops and starts
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
-- [ ] Restoring the settings after a restart, and which values the registers have while the controller starts
+- [ ] Restoring settings that were really lost. A normal restart keeps them, so this can only be seen after something like a firmware update.
 - [ ] Taking a charging point out of service, and unlocking a connector
 - [ ] A three-phase charger, a charger with a socket, and an installation with more than one charging point
 - [ ] Other firmware than 1.9.1
