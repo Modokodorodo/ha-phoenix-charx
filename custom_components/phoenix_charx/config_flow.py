@@ -2,6 +2,8 @@
 
 from typing import Any, override
 
+from homeassistant.components.energy.data import async_get_manager
+from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
@@ -12,6 +14,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -30,6 +34,7 @@ from .charx import (
 from .charx.const import DEFAULT_PORT, DEFAULT_UNIT_ID
 from .const import (
     CONF_CURRENT_LIMIT,
+    CONF_GRID_SENSOR,
     CONF_RESTORE_SETTINGS,
     CONF_UNIT_ID,
     CONF_WATCHDOG_CURRENT,
@@ -67,6 +72,11 @@ OPTIONS_SCHEMA = probatio.Schema(
     {
         probatio.Optional(CONF_CURRENT_LIMIT): _integer(
             MIN_CURRENT, MAX_CURRENT, UnitOfElectricCurrent.AMPERE
+        ),
+        probatio.Optional(CONF_GRID_SENSOR): EntitySelector(
+            EntitySelectorConfig(
+                domain=SENSOR_DOMAIN, device_class=SensorDeviceClass.POWER
+            )
         ),
         probatio.Required(CONF_RESTORE_SETTINGS, default=False): BooleanSelector(),
         probatio.Required(CONF_WATCHDOG_ENABLED, default=False): BooleanSelector(),
@@ -222,7 +232,20 @@ class CharxOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                OPTIONS_SCHEMA, user_input or self.config_entry.options
+                OPTIONS_SCHEMA, user_input or await self._async_suggested_options()
             ),
             errors=errors,
         )
+
+    async def _async_suggested_options(self) -> dict[str, Any]:
+        """Return the options, with the grid sensor of the Energy dashboard."""
+        options = dict(self.config_entry.options)
+        if CONF_GRID_SENSOR in options or "energy" not in self.hass.config.components:
+            return options
+        energy = (await async_get_manager(self.hass)).data
+        for source in energy["energy_sources"] if energy else ():
+            sensor = source.get("stat_rate")
+            if source["type"] == "grid" and sensor and self.hass.states.get(sensor):
+                options[CONF_GRID_SENSOR] = sensor
+                break
+        return options

@@ -24,12 +24,16 @@ from .charx import (
 )
 from .const import (
     CONF_CURRENT_LIMIT,
+    CONF_GRID_LIMIT,
+    CONF_GRID_LIMIT_ENABLED,
+    CONF_GRID_SENSOR,
     CONF_RESTORE_SETTINGS,
     CONF_REVERSED_METERS,
     CONF_WATCHDOG_CURRENT,
     CONF_WATCHDOG_ENABLED,
     CONF_WATCHDOG_TIMEOUT,
     CONFIG_REFRESH_INTERVAL,
+    DEFAULT_GRID_LIMIT,
     DEFAULT_WATCHDOG_CURRENT,
     DEFAULT_WATCHDOG_TIMEOUT,
     DOMAIN,
@@ -39,6 +43,7 @@ from .const import (
     SCAN_INTERVAL,
     WATCHDOG_RESTARTS_PER_INTERVAL,
 )
+from .grid_limit import GridLimiter, wishes_store
 from .restore import SettingsKeeper, settings_store
 
 try:
@@ -103,6 +108,19 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             self.settings_keeper = SettingsKeeper(
                 self._settings_store, client, self.current_limit
             )
+        self._wishes_store = wishes_store(hass, entry.entry_id)
+        self.grid_limiter: GridLimiter | None = None
+        if sensor := options.get(CONF_GRID_SENSOR):
+            limiter = GridLimiter(hass, client, self._wishes_store, sensor)
+            limiter.limit = entry.data.get(CONF_GRID_LIMIT, DEFAULT_GRID_LIMIT) * 1000
+            limiter.is_enabled = entry.data.get(CONF_GRID_LIMIT_ENABLED, False)
+            self.grid_limiter = limiter
+
+    @property
+    def active_limiter(self) -> GridLimiter | None:
+        """Return the limiter, if it decides about the settings of the charger."""
+        limiter = self.grid_limiter
+        return limiter if limiter is not None and limiter.is_enabled else None
 
     @override
     async def _async_setup(self) -> None:
@@ -112,6 +130,10 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             await self._settings_store.async_remove()
         else:
             await self.settings_keeper.async_load()
+        if (limiter := self.active_limiter) is None:
+            await self._wishes_store.async_remove()
+        else:
+            await limiter.async_load()
 
     @override
     async def _async_update_data(self) -> CharxData:
@@ -128,7 +150,10 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             controller = await self.client.get_controller()
             await self._async_update_configs(controller.charging_point_count)
             points = await self._async_read_points()
-            if self.settings_keeper is not None:
+            if (limiter := self.active_limiter) is not None:
+                # Also puts back settings that were lost.
+                await limiter.async_process(points, monotonic())
+            elif self.settings_keeper is not None:
                 await self.settings_keeper.async_process(points)
             if self.watchdog_enabled:
                 await self._async_restart_watchdog(points)
@@ -264,14 +289,31 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             self.reversed_meters.add(uid)
         else:
             self.reversed_meters.discard(uid)
-        self.hass.config_entries.async_update_entry(
-            self.config_entry,
-            data={
-                **self.config_entry.data,
-                CONF_REVERSED_METERS: sorted(self.reversed_meters),
-            },
-        )
+        self._async_store(CONF_REVERSED_METERS, sorted(self.reversed_meters))
         await self.async_refresh()
+
+    async def async_set_grid_limit(self, limiter: GridLimiter, limit: float) -> None:
+        """Change the highest power from the grid in kW."""
+        limiter.limit = limit * 1000
+        self._async_store(CONF_GRID_LIMIT, limit)
+        await self.async_refresh()
+
+    async def async_enable_grid_limit(
+        self, limiter: GridLimiter, is_enabled: bool
+    ) -> None:
+        """Start or stop limiting the power from the grid."""
+        if not is_enabled:
+            await limiter.async_release(self.data.points)
+        limiter.is_enabled = is_enabled
+        self._async_store(CONF_GRID_LIMIT_ENABLED, is_enabled)
+        await self.async_refresh()
+
+    @callback
+    def _async_store(self, key: str, value: Any) -> None:
+        """Keep a setting that is changed with an entity."""
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, data={**self.config_entry.data, key: value}
+        )
 
     @callback
     def async_set_status(self, uid: str, **changes: Any) -> None:
@@ -280,7 +322,7 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             return
         point = replace(point, status=replace(point.status, **changes))
         self.data.points[uid] = point
-        if self.settings_keeper is not None:
+        if self.settings_keeper is not None and self.active_limiter is None:
             self.settings_keeper.remember(uid, point.status)
         self.async_update_listeners()
 

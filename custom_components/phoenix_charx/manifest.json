@@ -1,6 +1,7 @@
 {
   "domain": "phoenix_charx",
   "name": "Phoenix Contact CHARX",
+  "after_dependencies": ["energy"],
   "categories": ["energy.ev_charging"],
   "codeowners": ["@Modokodorodo"],
   "config_flow": true,

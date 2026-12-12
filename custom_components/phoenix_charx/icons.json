@@ -1,5 +1,10 @@
 {
   "entity": {
+    "binary_sensor": {
+      "grid_limited": {
+        "default": "mdi:speedometer-slow"
+      }
+    },
     "button": {
       "unlock_connector": {
         "default": "mdi:lock-open-variant"
@@ -8,6 +13,9 @@
     "number": {
       "charging_current": {
         "default": "mdi:current-ac"
+      },
+      "grid_limit": {
+        "default": "mdi:transmission-tower"
       }
     },
     "sensor": {
@@ -66,6 +74,9 @@
         "state": {
           "off": "mdi:pause-circle"
         }
+      },
+      "grid_limit_enabled": {
+        "default": "mdi:transmission-tower"
       },
       "reverse_meter": {
         "default": "mdi:swap-horizontal"

@@ -71,6 +71,8 @@ The catalog does not accept alpha or beta software, so control and the watchdog 
 
 **A reversed meter is corrected by the user, not automatically.** Negative power could also be a vehicle that really delivers power. The correction is a switch for each charging point, because a charging park can have both. It is only applied in Home Assistant.
 
+**The grid limit is part of the integration.** An automation or blueprint cannot tell the difference between the current that the user wants and the one that fits at that moment, because the controller only has one register for it. The integration keeps the wishes itself. It goes down fast and up slowly, because the meter of the house and the one of the charger are never read at the same moment. Pausing takes longer, to spare the contactor and the vehicle.
+
 **The watchdog is optional.** It changes how the charger behaves without Home Assistant, so the user has to choose it. It survives a shutdown on purpose: that is what it is for.
 
 **Fixed polling interval of 5 seconds.** One update takes two short requests for a single charging point. That is fast enough for solar charging. Values that are constantly changing but rarely useful are disabled by default, to keep the database small.
@@ -94,6 +96,7 @@ This still has to be tested:
 - [ ] That a vehicle follows a new charging current, and stops and starts
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
+- [ ] The grid limit, with a real vehicle and electricity meter
 - [ ] Restoring settings that were really lost. A normal restart keeps them, so this can only be seen after something like a firmware update.
 - [ ] A meter that is installed in reverse: the sign of the power and the current, and what the energy counter does
 - [ ] Taking a charging point out of service, and unlocking a connector

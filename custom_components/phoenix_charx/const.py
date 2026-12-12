@@ -15,12 +15,16 @@ CONFIG_REFRESH_INTERVAL: Final = 60.0
 
 CONF_UNIT_ID: Final = "unit_id"
 CONF_CURRENT_LIMIT: Final = "current_limit"
+CONF_GRID_SENSOR: Final = "grid_sensor"
+CONF_GRID_LIMIT: Final = "grid_limit"
+CONF_GRID_LIMIT_ENABLED: Final = "grid_limit_enabled"
 CONF_REVERSED_METERS: Final = "reversed_meters"
 CONF_RESTORE_SETTINGS: Final = "restore_settings"
 CONF_WATCHDOG_ENABLED: Final = "watchdog_enabled"
 CONF_WATCHDOG_CURRENT: Final = "watchdog_current"
 CONF_WATCHDOG_TIMEOUT: Final = "watchdog_timeout"
 
+DEFAULT_GRID_LIMIT: Final = 2.5  # kW
 DEFAULT_WATCHDOG_CURRENT: Final = 6
 DEFAULT_WATCHDOG_TIMEOUT: Final = 120
 MIN_WATCHDOG_TIMEOUT: Final = 30

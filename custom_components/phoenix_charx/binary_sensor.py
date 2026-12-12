@@ -27,9 +27,14 @@ PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
-class CharxBinarySensorDescription(
+class CharxPointBinarySensorDescription(
     CharxPointEntityDescription, BinarySensorEntityDescription
 ):
+    """Describe a binary sensor that is not necessarily read from the charger."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class CharxBinarySensorDescription(CharxPointBinarySensorDescription):
     """Describe a binary sensor of a charging point."""
 
     is_on_fn: Callable[[ChargingPoint], bool]
@@ -58,6 +63,10 @@ BINARY_SENSORS: Final = (
     ),
 )
 
+GRID_LIMITED: Final = CharxPointBinarySensorDescription(
+    key="grid_limited", translation_key="grid_limited"
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -72,6 +81,14 @@ async def async_setup_entry(
         BINARY_SENSORS,
         CharxBinarySensor,
     )
+    if entry.runtime_data.grid_limiter is not None:
+        async_setup_point_entities(
+            entry,
+            async_add_entities,
+            BINARY_SENSOR_DOMAIN,
+            (GRID_LIMITED,),
+            CharxGridLimited,
+        )
 
 
 class CharxBinarySensor(CharxPointEntity, BinarySensorEntity):
@@ -84,3 +101,14 @@ class CharxBinarySensor(CharxPointEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         """Return the state of the binary sensor."""
         return self.entity_description.is_on_fn(self.point)
+
+
+class CharxGridLimited(CharxPointEntity, BinarySensorEntity):
+    """Whether the vehicle charges slower, or waits, because of the grid limit."""
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Return whether the grid limit is active for this charging point."""
+        limiter = self.coordinator.grid_limiter
+        return limiter is not None and limiter.is_limited(self.point)

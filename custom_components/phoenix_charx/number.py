@@ -8,18 +8,21 @@ from homeassistant.components.number import (
     NumberDeviceClass,
     NumberEntity,
     NumberEntityDescription,
+    NumberMode,
 )
-from homeassistant.const import UnitOfElectricCurrent
+from homeassistant.const import EntityCategory, UnitOfElectricCurrent, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .charx import MAX_CURRENT, MIN_CURRENT
-from .coordinator import CharxConfigEntry
+from .coordinator import CharxConfigEntry, CharxCoordinator
 from .entity import (
+    CharxControllerEntity,
     CharxPointEntity,
     CharxPointEntityDescription,
     async_setup_point_entities,
 )
+from .grid_limit import GridLimiter
 
 PARALLEL_UPDATES = 1
 
@@ -39,6 +42,18 @@ NUMBERS: Final = (
     ),
 )
 
+GRID_LIMIT: Final = NumberEntityDescription(
+    key="grid_limit",
+    translation_key="grid_limit",
+    device_class=NumberDeviceClass.POWER,
+    entity_category=EntityCategory.CONFIG,
+    mode=NumberMode.BOX,
+    native_min_value=1,
+    native_max_value=100,
+    native_step=0.1,
+    native_unit_of_measurement=UnitOfPower.KILO_WATT,
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -49,6 +64,8 @@ async def async_setup_entry(
     async_setup_point_entities(
         entry, async_add_entities, NUMBER_DOMAIN, NUMBERS, CharxChargingCurrent
     )
+    if (limiter := entry.runtime_data.grid_limiter) is not None:
+        async_add_entities([CharxGridLimit(entry.runtime_data, limiter)])
 
 
 class CharxChargingCurrent(CharxPointEntity, NumberEntity):
@@ -76,13 +93,40 @@ class CharxChargingCurrent(CharxPointEntity, NumberEntity):
     @override
     def native_value(self) -> int:
         """Return the maximum charging current."""
+        if (limiter := self.coordinator.active_limiter) is not None:
+            return limiter.wish(self.point).max_current
         return self.point.status.max_current
 
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set the maximum charging current."""
         current = int(value)
+        if (limiter := self.coordinator.active_limiter) is not None:
+            await self.async_write(
+                limiter.async_set_wish(self.point, max_current=current)
+            )
+            return
         await self.async_write(
             self.coordinator.client.set_max_current(self.point.number, current),
             max_current=current,
         )
+
+
+class CharxGridLimit(CharxControllerEntity, NumberEntity):
+    """The highest power that the house may use from the grid."""
+
+    def __init__(self, coordinator: CharxCoordinator, limiter: GridLimiter) -> None:
+        """Initialize the number."""
+        super().__init__(coordinator, GRID_LIMIT)
+        self._limiter = limiter
+
+    @property
+    @override
+    def native_value(self) -> float:
+        """Return the limit."""
+        return self._limiter.limit / 1000
+
+    @override
+    async def async_set_native_value(self, value: float) -> None:
+        """Change the limit."""
+        await self.coordinator.async_set_grid_limit(self._limiter, value)

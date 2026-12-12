@@ -5,9 +5,10 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 
-from .charx import CharxClient
-from .const import CONF_UNIT_ID, DOMAIN, ISSUE_MISSING_CHARGING_POINTS
+from .charx import CharxClient, CharxError
+from .const import CONF_UNIT_ID, DOMAIN, ISSUE_MISSING_CHARGING_POINTS, LOGGER
 from .coordinator import CharxConfigEntry, CharxCoordinator
+from .grid_limit import wishes_store
 from .restore import settings_store
 
 PLATFORMS = [
@@ -44,6 +45,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: CharxConfigEntry) -> bo
         return False
     coordinator = entry.runtime_data
     await coordinator.async_shutdown()
+    if (limiter := coordinator.active_limiter) is not None:
+        try:
+            await limiter.async_release(coordinator.data.points)
+        except CharxError as err:
+            LOGGER.warning("Could not undo the grid limit: %s", err)
     if coordinator.settings_keeper is not None:
         await coordinator.settings_keeper.async_save()
     if coordinator.watchdog_enabled:
@@ -54,6 +60,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: CharxConfigEntry) -> bo
 async def async_remove_entry(hass: HomeAssistant, entry: CharxConfigEntry) -> None:
     """Clean up after a config entry is removed."""
     await settings_store(hass, entry.entry_id).async_remove()
+    await wishes_store(hass, entry.entry_id).async_remove()
     ir.async_delete_issue(
         hass, DOMAIN, f"{ISSUE_MISSING_CHARGING_POINTS}_{entry.entry_id}"
     )

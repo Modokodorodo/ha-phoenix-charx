@@ -17,7 +17,8 @@ These make the first release trustworthy.
 | --- | --- | --- | --- |
 | Blueprint for solar charging | Solar charging without writing an automation, with a delay for clouds and a minimum charging time | Only Home Assistant | M |
 | Blueprint for dynamic prices | Charge during the cheapest hours before a departure time | Price integration of the user | M |
-| Blueprint for load balancing | Lowers the current when the house uses a lot. Useful with a capacity tariff, such as in Flanders. | Meter integration of the user. Should require the watchdog. | M |
+| Grid limit per phase | Protects a three-phase connection when one phase is used a lot | Power or current sensors for each phase, and the phase rotation | M |
+| Use the quarter-hour average for the grid limit | Charges faster at the start of each quarter, because a capacity tariff uses the average | The average of the current quarter, which some meters send | M |
 | Site limit for load management (register 167) | One limit for several charging points, divided by the charger itself | Register 167 can be written since firmware 1.7.3. Needs a test with a load circuit. | M |
 | Detect a reversed energy meter | Tells the user when a vehicle is charging while the power is negative | Values of a charger that has this problem | S |
 | RFID event | Start automations when a card is presented, and know who is charging | Register X275 only holds the last card, so the same card twice is not visible. Since firmware 1.9.0 the integration could clear it through X308. That would also clear it for other systems, so it has to be optional. | S |
@@ -54,7 +55,7 @@ The REST interface may make it possible to change settings that Modbus can only 
 
 | Idea | Why not |
 | --- | --- |
-| Solar or price logic inside the integration | Automations and blueprints do this better, with any meter or price source. evcc is there for people who want a complete solution. |
+| Solar or price logic inside the integration | Automations and blueprints do this better, with any meter or price source. evcc is there for people who want a complete solution. The grid limit is the exception, because it has to know what the user wants. |
 | Own dashboard or card | The standard cards work well, and the maintenance cost is high |
 | Cloud access | The charger works fully locally |
 | SEC-1000 without a SEC-3xxx | It has no network connection |

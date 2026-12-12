@@ -53,6 +53,7 @@
       "init": {
         "data": {
           "current_limit": "Stroomlimiet",
+          "grid_sensor": "Sensor netvermogen",
           "restore_settings": "Instellingen herstellen nadat de lader herstart",
           "watchdog_enabled": "Watchdog gebruiken",
           "watchdog_current": "Terugvalstroom watchdog",
@@ -60,6 +61,7 @@
         },
         "data_description": {
           "current_limit": "De hoogste stroom die vanuit Home Assistant kan worden ingesteld. Laat leeg om de limiet van de lader te gebruiken.",
+          "grid_sensor": "Het vermogen dat je huis van het net afneemt, van je elektriciteitsmeter. Met deze sensor kun je de lader trager laten laden om onder een limiet te blijven. De waarde moet positief zijn als je stroom afneemt.",
           "restore_settings": "Als de lader herstart en zijn instellingen verliest, worden de laadstroom en de vrijgave weer op hun laatste waarde gezet. Het laden kan dan vanzelf weer starten.",
           "watchdog_enabled": "Laat de lader zelf de stroom beperken als Home Assistant niet meer reageert. Aanbevolen bij laden op zonne-energie en load balancing.",
           "watchdog_current": "De laadstroom die geldt nadat de watchdog is verlopen.",
@@ -78,6 +80,9 @@
   },
   "entity": {
     "binary_sensor": {
+      "grid_limited": {
+        "name": "Beperkt door netvermogen"
+      },
       "vehicle_connected": {
         "name": "Voertuig"
       }
@@ -90,6 +95,9 @@
     "number": {
       "charging_current": {
         "name": "Laadstroom"
+      },
+      "grid_limit": {
+        "name": "Limiet netvermogen"
       }
     },
     "sensor": {
@@ -215,6 +223,9 @@
       },
       "charging_release": {
         "name": "Laden toestaan"
+      },
+      "grid_limit_enabled": {
+        "name": "Netvermogen beperken"
       },
       "reverse_meter": {
         "name": "Energiemeter omkeren"

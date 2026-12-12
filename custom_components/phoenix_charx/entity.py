@@ -86,15 +86,20 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
 
     async def async_write(self, request: Awaitable[None], **changes: Any) -> None:
         """Send a write request, and show the new status values right away."""
-        try:
-            await request
-        except CharxError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="write_failed",
-                translation_placeholders={"error": str(err)},
-            ) from err
+        await async_translate_errors(request)
         self.coordinator.async_set_status(self.uid, **changes)
+
+
+async def async_translate_errors(request: Awaitable[None]) -> None:
+    """Wait for a write request, and explain errors to the user."""
+    try:
+        await request
+    except CharxError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="write_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
 
 
 def _controller_device_info(coordinator: CharxCoordinator) -> DeviceInfo:

@@ -7,6 +7,7 @@ Everything runs locally over Modbus/TCP: no cloud, no account, no MQTT broker.
 - Charging status in plain words: *waiting for release*, *waiting for vehicle*, *charging*, and so on
 - Power, current and voltage per phase, and a meter reading for the Energy dashboard
 - Set the charging current, and start or stop charging
+- Optional **grid limit**: charges slower when the rest of the house uses a lot of power
 - Optional **watchdog**: the charger lowers the current by itself when Home Assistant goes down
 - Finds all charging points by itself, including modules that are added later
 - English and Dutch
@@ -70,6 +71,7 @@ Or go to **Settings > Devices & services > Add integration** and search for *Pho
 | Option | Default | Meaning |
 | --- | --- | --- |
 | Current limit | Empty | Highest current that can be set from Home Assistant. The limit configured in the charger always applies as well. |
+| Grid power sensor | Empty | Adds the [grid limit](#grid-limit). The sensor of your Energy dashboard is filled in, if there is one. |
 | Restore settings after the charger restarts | Off | See [Restoring settings](#restoring-settings). |
 | Use the watchdog | Off | See [Watchdog](#watchdog). |
 | Watchdog fallback current | 6 A | Charging current after the watchdog expires |
@@ -84,6 +86,8 @@ The charger is one device. Every extra charging point, such as a CHARX SEC-1000 
 | Charging current | Number | Maximum current the vehicle may use, from 6 A up to the limit of the charger |
 | Allow charging | Switch | Needs release mode *Modbus* |
 | In service* | Switch | Takes the charging point out of service. Needs release mode *Modbus*. |
+| Limit grid power, Grid power limit | Switch, number | Only with a grid power sensor. See [Grid limit](#grid-limit). |
+| Limited by grid power | Binary sensor | On while a vehicle charges slower, or waits, because of the grid limit |
 | Reverse energy meter | Switch | See [Reversed energy meter](#reversed-energy-meter) |
 | Unlock connector | Button | Only for charging points with a socket |
 | Status | Sensor | See [Charging status](#charging-status) |
@@ -121,6 +125,30 @@ When an automation lowers or raises the charging current, for example to follow 
 - Do not use it together with another system that manages the same watchdog.
 
 The watchdog only limits the charging current. It does not replace a circuit breaker, or the load management of the charger.
+
+## Grid limit
+
+The grid limit keeps the power that your house takes from the grid below a value that you choose. That is useful with a capacity tariff, where your highest peak determines the price, or with a small grid connection.
+
+1. Open the options of the integration and choose a **grid power sensor**. This is the power that your whole house uses, including the charger, from your electricity meter. It has to be positive when you use power.
+2. Set **Grid power limit** on the device page.
+3. Turn on **Limit grid power**.
+
+How it works:
+
+- The charging current goes down right away when the house uses more, and goes up again after there was room for 30 seconds.
+- If there is not even room for 6 A for a minute, charging pauses. It continues after there was room for five minutes. Pausing needs release mode *Modbus*. In other modes, charging continues with 6 A.
+- *Charging current* and *Allow charging* keep showing **what you want**. The limit never allows more than that. *Offered current* shows what the vehicle gets.
+- Vehicles that charge at the same time share the power equally.
+- If the sensor has no value for a minute, vehicles charge with at most 6 A.
+- All phases are added up. The limit does not protect a single phase.
+
+Also turn on the [watchdog](#watchdog), so the charger lowers the current if Home Assistant stops. Do not use the grid limit together with another system that controls the current, such as evcc or your own automations for solar charging.
+
+> [!IMPORTANT]
+> The grid limit reacts within seconds, not immediately, and depends on your network and Home Assistant. It helps to avoid peaks. It does not replace a circuit breaker.
+
+This has been tested with a simulated house and vehicle, but not with a real one yet.
 
 ## Restoring settings
 
