@@ -24,7 +24,7 @@ from .entity import (
     async_setup_point_entities,
     async_translate_errors,
 )
-from .grid_limit import GridLimiter
+from .power_control import PowerControl
 
 PARALLEL_UPDATES = 1
 
@@ -92,8 +92,8 @@ async def async_setup_entry(
         (REVERSE_METER,),
         CharxReverseMeterSwitch,
     )
-    if (limiter := entry.runtime_data.grid_limiter) is not None:
-        async_add_entities([CharxGridLimitSwitch(entry.runtime_data, limiter)])
+    if (control := entry.runtime_data.power_control) is not None:
+        async_add_entities([CharxGridLimitSwitch(entry.runtime_data, control)])
 
 
 class CharxSwitch(CharxPointEntity, SwitchEntity):
@@ -102,18 +102,18 @@ class CharxSwitch(CharxPointEntity, SwitchEntity):
     entity_description: CharxSwitchDescription
 
     @property
-    def _limiter(self) -> GridLimiter | None:
-        """Return the grid limiter, if it decides about this setting."""
+    def _control(self) -> PowerControl | None:
+        """Return the power control, if it decides about this setting."""
         if self.entity_description.status_field != "charging_release":
             return None
-        return self.coordinator.active_limiter
+        return self.coordinator.active_control
 
     @property
     @override
     def is_on(self) -> bool:
         """Return the state of the switch."""
-        if self._limiter is not None:
-            return self._limiter.wish(self.point).charging_release
+        if self._control is not None:
+            return self._control.wish(self.point).charging_release
         return self.entity_description.is_on_fn(self.point)
 
     @override
@@ -132,9 +132,9 @@ class CharxSwitch(CharxPointEntity, SwitchEntity):
                 translation_domain=DOMAIN, translation_key="release_mode_not_modbus"
             )
         description = self.entity_description
-        if self._limiter is not None:
+        if self._control is not None:
             await self.async_write(
-                self._limiter.async_set_wish(self.point, charging_release=on)
+                self._control.async_set_wish(self.point, charging_release=on)
             )
             return
         await self.async_write(
@@ -169,16 +169,16 @@ class CharxReverseMeterSwitch(CharxPointEntity, SwitchEntity):
 class CharxGridLimitSwitch(CharxControllerEntity, SwitchEntity):
     """Keep the power from the grid below the limit."""
 
-    def __init__(self, coordinator: CharxCoordinator, limiter: GridLimiter) -> None:
+    def __init__(self, coordinator: CharxCoordinator, control: PowerControl) -> None:
         """Initialize the switch."""
         super().__init__(coordinator, LIMIT_GRID)
-        self._grid_limiter = limiter
+        self._power_control = control
 
     @property
     @override
     def is_on(self) -> bool:
         """Return whether the power is limited."""
-        return self._grid_limiter.is_enabled
+        return self._power_control.is_grid_limited
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -192,5 +192,5 @@ class CharxGridLimitSwitch(CharxControllerEntity, SwitchEntity):
 
     async def _async_enable(self, is_enabled: bool) -> None:
         await async_translate_errors(
-            self.coordinator.async_enable_grid_limit(self._grid_limiter, is_enabled)
+            self.coordinator.async_enable_grid_limit(self._power_control, is_enabled)
         )

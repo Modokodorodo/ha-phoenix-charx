@@ -8,13 +8,14 @@ from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from .charx import CharxClient, CharxError
 from .const import CONF_UNIT_ID, DOMAIN, ISSUE_MISSING_CHARGING_POINTS, LOGGER
 from .coordinator import CharxConfigEntry, CharxCoordinator
-from .grid_limit import wishes_store
+from .power_control import wishes_store
 from .restore import settings_store
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.NUMBER,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -45,11 +46,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: CharxConfigEntry) -> bo
         return False
     coordinator = entry.runtime_data
     await coordinator.async_shutdown()
-    if (limiter := coordinator.active_limiter) is not None:
+    if (control := coordinator.active_control) is not None:
         try:
-            await limiter.async_release(coordinator.data.points)
+            await control.async_release(coordinator.data.points)
         except CharxError as err:
-            LOGGER.warning("Could not undo the grid limit: %s", err)
+            LOGGER.warning("Could not restore the charging settings: %s", err)
     if coordinator.settings_keeper is not None:
         await coordinator.settings_keeper.async_save()
     if coordinator.watchdog_enabled:

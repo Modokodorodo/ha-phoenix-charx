@@ -1,4 +1,4 @@
-"""Tests for keeping the power from the grid below a limit."""
+"""Tests for the grid limit and solar charging."""
 
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
@@ -8,6 +8,8 @@ from homeassistant.core import HomeAssistant
 import pytest
 
 from custom_components.phoenix_charx.const import (
+    CONF_CHARGING_MODE,
+    CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_LIMIT_ENABLED,
     CONF_GRID_SENSOR,
     DOMAIN,
@@ -17,12 +19,14 @@ from .common import Clock, MockConfigEntry
 from .fake_charx import FakeCharx
 
 GRID = "sensor.grid_power"
+EXPORT = "sensor.grid_export"
 DEVICE = "charx_sec_3000"
 CURRENT = f"number.{DEVICE}_charging_current"
 RELEASE = f"switch.{DEVICE}_allow_charging"
 LIMIT = f"number.{DEVICE}_grid_power_limit"
 ENABLE = f"switch.{DEVICE}_limit_grid_power"
-LIMITED = f"binary_sensor.{DEVICE}_limited_by_grid_power"
+MODE = f"select.{DEVICE}_charging_mode"
+LIMITED = f"binary_sensor.{DEVICE}_charging_limited"
 VOLTAGE = 230
 
 
@@ -41,6 +45,8 @@ class House:
         self.charx = charx
         self.clock = clock
         self.load = 500.0
+        self.solar = 0.0
+        self.has_export_sensor = False
         self.vehicles = {1: 1}
         """Number of phases that the vehicle at each charging point uses."""
         self.charger_power = 0.0
@@ -48,10 +54,14 @@ class House:
 
     async def step(self) -> None:
         """Let five seconds pass. The meter of the house is one step behind."""
+        grid = self.load + self.charger_power - self.solar
+        if self.has_export_sensor:
+            self.hass.states.async_set(
+                EXPORT, str(max(0, -grid)), {"unit_of_measurement": "W"}
+            )
+            grid = max(0, grid)
         self.hass.states.async_set(
-            GRID,
-            str((self.load + self.charger_power) / 1000),
-            {"unit_of_measurement": "kW"},
+            GRID, str(grid / 1000), {"unit_of_measurement": "kW"}
         )
         self.charger_power = 0
         for number, phases in self.vehicles.items():
@@ -262,7 +272,7 @@ async def test_unload_without_connection(
     await house.run(2)
     await charx.stop()
     assert await hass.config_entries.async_unload(loaded.entry_id)
-    assert "Could not undo the grid limit" in caplog.text
+    assert "Could not restore the charging settings" in caplog.text
 
 
 async def test_home_assistant_stopped(
@@ -308,7 +318,7 @@ async def test_sensor_lost(
         await house.clock.poll()
     assert house.current() == 6
     assert house.released()
-    assert caplog.text.count("has no value") == 1
+    assert caplog.text.count("The grid power is unknown") == 1
     await house.run(2)
     assert house.current() == 15
 
@@ -428,3 +438,204 @@ async def test_suggested_sensor(hass: HomeAssistant, entry: MockConfigEntry) -> 
         assert await suggested() == "sensor.from_dashboard"
         hass.config_entries.async_update_entry(entry, options={CONF_GRID_SENSOR: GRID})
         assert await suggested() == GRID
+
+
+async def choose(hass: HomeAssistant, mode: str) -> None:
+    """Choose a charging mode."""
+    await call(hass, MODE, "select_option", option=mode)
+
+
+@pytest.mark.parametrize(
+    "entry_options",
+    [
+        {CONF_GRID_SENSOR: GRID},
+        {CONF_GRID_SENSOR: GRID, CONF_GRID_EXPORT_SENSOR: EXPORT},
+    ],
+)
+async def test_solar_day(
+    hass: HomeAssistant, charx: FakeCharx, house: House, entry_options: dict[str, str]
+) -> None:
+    """Test a day with sun, with one and with two sensors."""
+    house.has_export_sensor = CONF_GRID_EXPORT_SENSOR in entry_options
+    await house.run(0.5)
+    assert state(hass, MODE) == "fast"
+    await choose(hass, "solar")
+    assert not house.released()  # Right away, because it is dark
+    await house.run(10)
+    assert not house.released()
+    assert state(hass, RELEASE) == "on"
+    assert state(hass, LIMITED) == "on"
+
+    house.solar = 1500  # Not enough for 6 A
+    await house.run(10)
+    assert not house.released()
+
+    house.solar = 3000
+    await house.run(4)
+    assert not house.released()
+    await house.run(4)
+    assert house.released()
+    assert house.current() == 10  # (3000 - 500) / 230
+
+    house.solar = 8000
+    await house.run(2)
+    assert house.current() == 16  # The wish of the user
+
+    house.solar = 0
+    await house.run(5)
+    assert not house.released()
+    releases = [value for address, value in charx.writes if address == 1300]
+    assert releases == [0, 1, 0]
+
+
+async def test_cloud(hass: HomeAssistant, charx: FakeCharx, house: House) -> None:
+    """Test that a cloud makes charging slower, but does not stop it."""
+    house.solar = 4000
+    await house.run(1)
+    await choose(hass, "solar")
+    await house.run(2)
+    assert house.current() == 15
+    house.solar = 800
+    await house.run(2)
+    assert house.current() == 6
+    house.solar = 4000
+    await house.run(2)
+    assert house.current() == 15
+    assert 1300 not in [address for address, _ in charx.writes]
+
+
+async def test_only_surplus_is_used(hass: HomeAssistant, house: House) -> None:
+    """Test that a constant sun does not cost power from the grid."""
+    house.solar = 3000
+    await house.run(1)
+    await choose(hass, "solar")
+    await house.run(2)
+    house.highest = 0
+    await house.run(30)
+    assert 2500 < house.highest <= 3000
+
+
+async def test_minimum_and_solar(hass: HomeAssistant, house: House) -> None:
+    """Test the mode that never stops."""
+    await house.run(0.5)
+    await choose(hass, "minimum_solar")
+    await house.run(10)
+    assert (house.current(), house.released()) == (6, True)
+    house.solar = 3000
+    await house.run(2)
+    assert house.current() == 10
+    house.solar = 0
+    await house.run(10)
+    assert (house.current(), house.released()) == (6, True)
+
+
+async def test_changing_the_mode(
+    hass: HomeAssistant, house: House, loaded: MockConfigEntry
+) -> None:
+    """Test that a choice of the user has no delay."""
+    await house.run(0.5)
+    await choose(hass, "solar")
+    assert not house.released()
+    await choose(hass, "minimum_solar")
+    assert (house.current(), house.released()) == (6, True)
+    await choose(hass, "solar")
+    assert not house.released()
+    await choose(hass, "fast")
+    assert (house.current(), house.released()) == (16, True)
+    assert state(hass, LIMITED) == "off"
+
+    await choose(hass, "solar")
+    assert loaded.data[CONF_CHARGING_MODE] == "solar"
+
+
+async def test_solar_with_grid_limit(hass: HomeAssistant, house: House) -> None:
+    """Test that the minimum current also has to fit."""
+    await enable(hass, house, 4)
+    await choose(hass, "minimum_solar")
+    house.load = 3500
+    await house.run(3)
+    assert not house.released()
+
+    # Turning off one of them does not give the charger back yet.
+    await call(hass, ENABLE, "turn_off")
+    await house.run(6)
+    assert (house.current(), house.released()) == (6, True)
+    await call(hass, ENABLE, "turn_on")
+    await choose(hass, "fast")
+    await house.run(3)
+    assert not house.released()
+
+
+async def test_solar_sensor_lost(hass: HomeAssistant, house: House) -> None:
+    """Test that nothing is taken from the grid when nobody knows the surplus."""
+    house.solar = 4000
+    await house.run(1)
+    await choose(hass, "solar")
+    await house.run(1)
+    assert house.released()
+    hass.states.async_set(GRID, "unavailable")
+    for _ in range(12 * 6):
+        await house.clock.poll()
+    assert not house.released()
+
+
+async def test_still_paused_after_restart(
+    hass: HomeAssistant,
+    charx: FakeCharx,
+    entry: MockConfigEntry,
+    clock: Clock,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Test that charging does not start while the sensors are not there yet."""
+    key = f"{DOMAIN}.{entry.entry_id}.wishes"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {"AB12CD": {"max_current": 16, "charging_release": True}},
+    }
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_CHARGING_MODE: "solar"}
+    )
+    charx.registers |= {1300: 0, 1301: 6}
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    for _ in range(12 * 10):
+        await clock.poll()
+    assert charx.writes == []
+    assert state(hass, RELEASE) == "on"
+
+
+async def test_vehicle_that_uses_one_of_three_phases(
+    hass: HomeAssistant, charx: FakeCharx, house: House
+) -> None:
+    """Test that the number of phases of the last vehicle is remembered."""
+    house.solar = 3000
+    await house.run(1)
+    for register in (1234, 1236):
+        charx.set_number(register, VOLTAGE * 1000, 2)
+    await choose(hass, "solar")
+    await house.run(1)
+    assert house.released()
+    house.solar = 0
+    await house.run(5)
+    assert not house.released()
+    house.solar = 3000  # Enough for one phase, not for three
+    for _ in range(12 * 7):
+        await house.step()
+        if not house.released():
+            for register in (1234, 1236):
+                charx.set_number(register, VOLTAGE * 1000, 2)
+    assert house.released()
+
+
+async def test_quick_changes(hass: HomeAssistant, house: House) -> None:
+    """Test changing something twice before the next update."""
+    await enable(hass, house, 9)
+    await house.run(1)
+    await call(hass, RELEASE, "turn_off")
+    await call(hass, RELEASE, "turn_on")
+    assert house.released()
+    await call(hass, CURRENT, "set_value", value=8)
+    await call(hass, CURRENT, "set_value", value=16)
+    assert house.current() == 16

@@ -1,7 +1,7 @@
 {
   "entity": {
     "binary_sensor": {
-      "grid_limited": {
+      "charging_limited": {
         "default": "mdi:speedometer-slow"
       }
     },
@@ -16,6 +16,16 @@
       },
       "grid_limit": {
         "default": "mdi:transmission-tower"
+      }
+    },
+    "select": {
+      "charging_mode": {
+        "default": "mdi:ev-station",
+        "state": {
+          "fast": "mdi:flash",
+          "minimum_solar": "mdi:solar-power-variant-outline",
+          "solar": "mdi:solar-power-variant"
+        }
       }
     },
     "sensor": {

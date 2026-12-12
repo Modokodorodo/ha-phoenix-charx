@@ -54,6 +54,7 @@
         "data": {
           "current_limit": "Current limit",
           "grid_sensor": "Grid power sensor",
+          "grid_export_sensor": "Grid export sensor",
           "restore_settings": "Restore settings after the charger restarts",
           "watchdog_enabled": "Use the watchdog",
           "watchdog_current": "Watchdog fallback current",
@@ -61,7 +62,8 @@
         },
         "data_description": {
           "current_limit": "The highest current that can be set from Home Assistant. Leave empty to use the limit configured in the charger.",
-          "grid_sensor": "The power that your house uses from the grid, from your electricity meter. With this sensor you can let the charger slow down to stay below a limit. It has to be positive when you use power.",
+          "grid_sensor": "The power that your house uses from the grid, from your electricity meter. With this sensor the charger can stay below a limit, or use solar power. It has to be positive when you use power.",
+          "grid_export_sensor": "The power that your house returns to the grid. Needed for solar charging, unless the grid power sensor becomes negative when you return power.",
           "restore_settings": "When the charger restarts and loses its settings, set the charging current and the charging release to their last values. Charging can then start again by itself.",
           "watchdog_enabled": "Let the charger limit the current by itself when Home Assistant stops responding. Recommended for solar charging and load balancing.",
           "watchdog_current": "The charging current that applies after the watchdog expires.",
@@ -80,8 +82,8 @@
   },
   "entity": {
     "binary_sensor": {
-      "grid_limited": {
-        "name": "Limited by grid power"
+      "charging_limited": {
+        "name": "Charging limited"
       },
       "vehicle_connected": {
         "name": "Vehicle"
@@ -98,6 +100,16 @@
       },
       "grid_limit": {
         "name": "Grid power limit"
+      }
+    },
+    "select": {
+      "charging_mode": {
+        "name": "Charging mode",
+        "state": {
+          "fast": "Fast",
+          "minimum_solar": "Minimum + solar",
+          "solar": "Solar only"
+        }
       }
     },
     "sensor": {

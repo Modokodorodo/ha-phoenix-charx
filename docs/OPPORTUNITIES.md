@@ -15,7 +15,7 @@ These make the first release trustworthy.
 
 | Idea | What it brings | What is needed | Effort |
 | --- | --- | --- | --- |
-| Blueprint for solar charging | Solar charging without writing an automation, with a delay for clouds and a minimum charging time | Only Home Assistant | M |
+| Switch between one and three phases for solar charging | Solar charging on three phases with less than 4.1 kW | Not possible over Modbus, and the charger needs a second contactor | L |
 | Blueprint for dynamic prices | Charge during the cheapest hours before a departure time | Price integration of the user | M |
 | Grid limit per phase | Protects a three-phase connection when one phase is used a lot | Power or current sensors for each phase, and the phase rotation | M |
 | Use the quarter-hour average for the grid limit | Charges faster at the start of each quarter, because a capacity tariff uses the average | The average of the current quarter, which some meters send | M |
@@ -55,7 +55,7 @@ The REST interface may make it possible to change settings that Modbus can only 
 
 | Idea | Why not |
 | --- | --- |
-| Solar or price logic inside the integration | Automations and blueprints do this better, with any meter or price source. evcc is there for people who want a complete solution. The grid limit is the exception, because it has to know what the user wants. |
+| Price logic inside the integration | Automations do this better, with any price source. They can change the charging mode. evcc is there for people who want a complete solution. |
 | Own dashboard or card | The standard cards work well, and the maintenance cost is high |
 | Cloud access | The charger works fully locally |
 | SEC-1000 without a SEC-3xxx | It has no network connection |

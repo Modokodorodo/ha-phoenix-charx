@@ -6,4 +6,4 @@ All notable changes to this project are documented here. The format is based on 
 
 ### Added
 
-- First version: sensors, charging current, charging release, connector unlock, grid limit, watchdog, restoring settings after a restart, correction of a reversed energy meter, discovery and diagnostics for CHARX SEC-3xxx controllers.
+- First version: sensors, charging current, charging release, connector unlock, solar charging, grid limit, watchdog, restoring settings after a restart, correction of a reversed energy meter, discovery and diagnostics for CHARX SEC-3xxx controllers.

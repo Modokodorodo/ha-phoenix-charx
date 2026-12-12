@@ -63,8 +63,8 @@ BINARY_SENSORS: Final = (
     ),
 )
 
-GRID_LIMITED: Final = CharxPointBinarySensorDescription(
-    key="grid_limited", translation_key="grid_limited"
+CHARGING_LIMITED: Final = CharxPointBinarySensorDescription(
+    key="charging_limited", translation_key="charging_limited"
 )
 
 
@@ -81,13 +81,13 @@ async def async_setup_entry(
         BINARY_SENSORS,
         CharxBinarySensor,
     )
-    if entry.runtime_data.grid_limiter is not None:
+    if entry.runtime_data.power_control is not None:
         async_setup_point_entities(
             entry,
             async_add_entities,
             BINARY_SENSOR_DOMAIN,
-            (GRID_LIMITED,),
-            CharxGridLimited,
+            (CHARGING_LIMITED,),
+            CharxChargingLimited,
         )
 
 
@@ -103,12 +103,12 @@ class CharxBinarySensor(CharxPointEntity, BinarySensorEntity):
         return self.entity_description.is_on_fn(self.point)
 
 
-class CharxGridLimited(CharxPointEntity, BinarySensorEntity):
-    """Whether the vehicle charges slower, or waits, because of the grid limit."""
+class CharxChargingLimited(CharxPointEntity, BinarySensorEntity):
+    """Whether the vehicle charges slower, or waits, because of the available power."""
 
     @property
     @override
     def is_on(self) -> bool:
-        """Return whether the grid limit is active for this charging point."""
-        limiter = self.coordinator.grid_limiter
-        return limiter is not None and limiter.is_limited(self.point)
+        """Return whether the vehicle gets less than the user wants."""
+        control = self.coordinator.power_control
+        return control is not None and control.is_limited(self.point)

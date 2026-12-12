@@ -7,6 +7,7 @@ Everything runs locally over Modbus/TCP: no cloud, no account, no MQTT broker.
 - Charging status in plain words: *waiting for release*, *waiting for vehicle*, *charging*, and so on
 - Power, current and voltage per phase, and a meter reading for the Energy dashboard
 - Set the charging current, and start or stop charging
+- **Solar charging**: only with surplus, or at least the minimum current and faster when the sun shines
 - Optional **grid limit**: charges slower when the rest of the house uses a lot of power
 - Optional **watchdog**: the charger lowers the current by itself when Home Assistant goes down
 - Finds all charging points by itself, including modules that are added later
@@ -71,7 +72,8 @@ Or go to **Settings > Devices & services > Add integration** and search for *Pho
 | Option | Default | Meaning |
 | --- | --- | --- |
 | Current limit | Empty | Highest current that can be set from Home Assistant. The limit configured in the charger always applies as well. |
-| Grid power sensor | Empty | Adds the [grid limit](#grid-limit). The sensor of your Energy dashboard is filled in, if there is one. |
+| Grid power sensor | Empty | Needed for [solar charging](#solar-charging) and the [grid limit](#grid-limit). The sensor of your Energy dashboard is filled in, if there is one. |
+| Grid export sensor | Empty | For meters with a separate sensor for the power that you return to the grid |
 | Restore settings after the charger restarts | Off | See [Restoring settings](#restoring-settings). |
 | Use the watchdog | Off | See [Watchdog](#watchdog). |
 | Watchdog fallback current | 6 A | Charging current after the watchdog expires |
@@ -87,7 +89,8 @@ The charger is one device. Every extra charging point, such as a CHARX SEC-1000 
 | Allow charging | Switch | Needs release mode *Modbus* |
 | In service* | Switch | Takes the charging point out of service. Needs release mode *Modbus*. |
 | Limit grid power, Grid power limit | Switch, number | Only with a grid power sensor. See [Grid limit](#grid-limit). |
-| Limited by grid power | Binary sensor | On while a vehicle charges slower, or waits, because of the grid limit |
+| Charging mode | Select | Only with a grid power sensor. See [Solar charging](#solar-charging). |
+| Charging limited | Binary sensor | On while the charger allows less than you want, because of solar charging or the grid limit |
 | Reverse energy meter | Switch | See [Reversed energy meter](#reversed-energy-meter) |
 | Unlock connector | Button | Only for charging points with a socket |
 | Status | Sensor | See [Charging status](#charging-status) |
@@ -117,7 +120,7 @@ Measurements need an energy meter that is configured in the charger. With more t
 
 ## Watchdog
 
-When an automation lowers or raises the charging current, for example to follow your solar panels, the last value stays active if Home Assistant crashes. With the watchdog on, the integration keeps telling the charger that Home Assistant is alive. When that stops, the charger switches to the fallback current by itself.
+When solar charging, the grid limit or an automation changes the charging current, the last value stays active if Home Assistant crashes. With the watchdog on, the integration keeps telling the charger that Home Assistant is alive. When that stops, the charger switches to the fallback current by itself.
 
 - The watchdog keeps running when Home Assistant stops or restarts. Choose a timeout that is longer than a normal restart if you do not want it to expire each time.
 - Disabling, reloading or removing the integration switches the watchdog off. Reloading switches it on again right away.
@@ -126,11 +129,46 @@ When an automation lowers or raises the charging current, for example to follow 
 
 The watchdog only limits the charging current. It does not replace a circuit breaker, or the load management of the charger.
 
+## Solar charging
+
+Choose a **grid power sensor** in the options of the integration. This is the power that your whole house uses, including the charger, from your electricity meter. It has to be positive when you use power.
+
+- If it becomes negative when you return power to the grid, that is all.
+- If your meter has a separate sensor for the power that you return, also choose that one as **grid export sensor**. Without it, solar charging does not work.
+
+Then choose a **Charging mode** on the device page:
+
+| Mode | What it does |
+| --- | --- |
+| Fast | Charges with the current that you set |
+| Minimum + solar | Always charges with at least 6 A, and faster when there is enough surplus |
+| Solar only | Only charges with surplus. Needs release mode *Modbus*, otherwise charging continues with 6 A. |
+
+- The charging standard does not allow less than 6 A. That is about 1.4 kW on one phase, and 4.1 kW on three phases.
+- *Solar only* starts after there was enough surplus for five minutes, and stops after there was too little for three minutes. During a cloud it can use some power from the grid.
+- *Charging current* and *Allow charging* keep showing **what you want**. Solar charging never goes above that, and does not start while *Allow charging* is off. *Offered current* shows what the vehicle gets.
+- A home battery also wants the surplus. Which one gets it first depends on the battery.
+- If the sensor has no value for a minute, *Solar only* stops charging and *Minimum + solar* continues with 6 A.
+- Do not use it together with another system that controls the current, such as evcc or your own automations.
+
+Automations can change the mode, for example to *Fast* when the price is low:
+
+```yaml
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.charx_sec_3000_charging_mode
+    data:
+      option: fast # or minimum_solar, solar
+```
+
+Solar charging has been tested with a simulated house and vehicle, but not with a real one yet.
+
 ## Grid limit
 
 The grid limit keeps the power that your house takes from the grid below a value that you choose. That is useful with a capacity tariff, where your highest peak determines the price, or with a small grid connection.
 
-1. Open the options of the integration and choose a **grid power sensor**. This is the power that your whole house uses, including the charger, from your electricity meter. It has to be positive when you use power.
+1. Choose a **grid power sensor** in the options, see [Solar charging](#solar-charging).
 2. Set **Grid power limit** on the device page.
 3. Turn on **Limit grid power**.
 
@@ -138,12 +176,12 @@ How it works:
 
 - The charging current goes down right away when the house uses more, and goes up again after there was room for 30 seconds.
 - If there is not even room for 6 A for a minute, charging pauses. It continues after there was room for five minutes. Pausing needs release mode *Modbus*. In other modes, charging continues with 6 A.
-- *Charging current* and *Allow charging* keep showing **what you want**. The limit never allows more than that. *Offered current* shows what the vehicle gets.
+- It can be combined with every charging mode. *Charging current* and *Allow charging* keep showing what you want.
 - Vehicles that charge at the same time share the power equally.
 - If the sensor has no value for a minute, vehicles charge with at most 6 A.
 - All phases are added up. The limit does not protect a single phase.
 
-Also turn on the [watchdog](#watchdog), so the charger lowers the current if Home Assistant stops. Do not use the grid limit together with another system that controls the current, such as evcc or your own automations for solar charging.
+Also turn on the [watchdog](#watchdog), so the charger lowers the current if Home Assistant stops. Do not use the grid limit together with another system that controls the current, such as evcc or your own automations.
 
 > [!IMPORTANT]
 > The grid limit reacts within seconds, not immediately, and depends on your network and Home Assistant. It helps to avoid peaks. It does not replace a circuit breaker.
@@ -191,35 +229,6 @@ actions:
         The car is done. It used
         {{ states('sensor.charx_sec_3000_session_energy') }} kWh.
 ```
-
-Follow the solar panels with a single-phase charger. This needs a sensor for the power at your grid connection, here `sensor.grid_power`, in W and negative while you export:
-
-```yaml
-alias: Charge with solar power
-triggers:
-  - trigger: time_pattern
-    minutes: "/1"
-conditions:
-  - condition: state
-    entity_id: binary_sensor.charx_sec_3000_charging
-    state: "on"
-  - condition: template
-    value_template: >
-      {{ has_value('sensor.grid_power')
-         and has_value('sensor.charx_sec_3000_power') }}
-actions:
-  - action: number.set_value
-    target:
-      entity_id: number.charx_sec_3000_charging_current
-    data:
-      value: >
-        {% set available = states('sensor.charx_sec_3000_power') | float
-                           - states('sensor.grid_power') | float %}
-        {% set maximum = state_attr('number.charx_sec_3000_charging_current', 'max') %}
-        {{ [6, [(available / 230) | int, maximum | int] | min] | max }}
-```
-
-The current cannot go below 6 A, because the charging standard does not allow it. Use the *Allow charging* switch to stop completely.
 
 ## How data is updated
 

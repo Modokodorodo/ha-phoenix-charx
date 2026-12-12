@@ -34,6 +34,7 @@ from .charx import (
 from .charx.const import DEFAULT_PORT, DEFAULT_UNIT_ID
 from .const import (
     CONF_CURRENT_LIMIT,
+    CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_SENSOR,
     CONF_RESTORE_SETTINGS,
     CONF_UNIT_ID,
@@ -68,16 +69,17 @@ CONNECTION_SCHEMA = probatio.Schema(
     }
 )
 
+POWER_SENSOR = EntitySelector(
+    EntitySelectorConfig(domain=SENSOR_DOMAIN, device_class=SensorDeviceClass.POWER)
+)
+
 OPTIONS_SCHEMA = probatio.Schema(
     {
         probatio.Optional(CONF_CURRENT_LIMIT): _integer(
             MIN_CURRENT, MAX_CURRENT, UnitOfElectricCurrent.AMPERE
         ),
-        probatio.Optional(CONF_GRID_SENSOR): EntitySelector(
-            EntitySelectorConfig(
-                domain=SENSOR_DOMAIN, device_class=SensorDeviceClass.POWER
-            )
-        ),
+        probatio.Optional(CONF_GRID_SENSOR): POWER_SENSOR,
+        probatio.Optional(CONF_GRID_EXPORT_SENSOR): POWER_SENSOR,
         probatio.Required(CONF_RESTORE_SETTINGS, default=False): BooleanSelector(),
         probatio.Required(CONF_WATCHDOG_ENABLED, default=False): BooleanSelector(),
         probatio.Required(
