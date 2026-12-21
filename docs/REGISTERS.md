@@ -32,6 +32,15 @@ Seen on a real SEC-3000 with firmware 1.9.1:
 - After an update to firmware 1.9.5, `X300` was 0 and `X301` was 80. Before the update they were 1 and 16. `X306` and `X307` still had their old values.
 - **Energy values (`X250`, `X254`, `X258`) use 4 registers.** The manual lists them as 2, but the next value only starts 4 registers later, and on a real charger the meter reading was in the last of the 4.
 
+Seen on two SEC-3000 servers with firmware 1.6.3, release mode OCPP, three phases and a socket. One server has a client SEC-3000 behind it. The client in between was removed from the chain.
+
+- **Reading is slower than on 1.9.1.** The status block (`X232`–`X307`) takes about 400 ms, up to about 0.85 s, and the configuration block about 100 ms. The installation block (100–167) takes about 8 ms. A charging point of a client is not slower than the one of the server itself.
+- The charging points of a client are numbered after the one of the server, and also report position 1 in `X119`. `X116` differs for each controller.
+- **A client that was removed from the chain is not counted in register 114.** It only counts the charging points that are there, and the remaining client uses block 2.
+- In release mode OCPP, `X300` reads 1 while a vehicle charges (`C2`), and 0 when no vehicle is connected (`A1`).
+- With a vehicle charging on three phases at a maximum of 16 A, `X297` reads 16 and the current is about 15.3 A on each phase.
+- `X298` keeps the capacity of the last cable after it is unplugged.
+
 ## Differences between firmware versions
 
 | Firmware | Change |

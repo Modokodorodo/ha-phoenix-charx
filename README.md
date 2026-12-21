@@ -22,7 +22,7 @@ This integration is made for the chargers of [e-RS](https://e-rs.be/), which use
 
 | Device | Status |
 | --- | --- |
-| e-RS charger with a CHARX SEC-3000 | Firmware 1.9.1: reading, charging current, start/stop and the watchdog timer tested on a real charger, but not yet with a vehicle connected. Firmware 1.9.5: reading tested. |
+| e-RS charger with a CHARX SEC-3000 | Firmware 1.9.1: reading, charging current, start/stop and the watchdog timer tested on a real charger, but not yet with a vehicle connected. Firmware 1.9.5: reading tested. Firmware 1.6.3: reading with a three-phase vehicle charging, and the charging current in release mode OCPP, tested in an installation of two servers, one with a client behind it. |
 | CHARX SEC-3050, SEC-3100, SEC-3150 | Same register map according to the manual, not tested yet |
 | CHARX SEC-1000 extension modules | Through the SEC-3xxx they are attached to, not tested yet |
 | Chargers of any brand with a CHARX SEC-3xxx inside | Should work, not tested yet |

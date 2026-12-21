@@ -98,23 +98,31 @@ Tested on a CHARX SEC-3000 with firmware 1.9.1, unless another version is mentio
 - [x] A restart of the controller, with firmware 1.9.5 and the integration running in Home Assistant
 - [x] The watchdog timer: keeping it running, letting it expire, and starting it again
 
+Also tested on two SEC-3000 controllers with firmware 1.6.3, three phases and a socket, in release mode OCPP. They are two servers, and one has a client behind it. See [the register map](REGISTERS.md#behavior-that-is-not-in-the-manual).
+
+- [x] Reading all values while a vehicle charges on three phases
+- [x] Changing the charging current from Home Assistant in release mode OCPP
+- [x] What `X300` reads in release mode OCPP: 1 while a vehicle charges, 0 without a vehicle
+- [x] A client controller behind a server: its charging point is found through the server
+- [x] A client that was removed from the chain: the server no longer counts it, so no charging point is missing
+- [x] A three-phase charger, a charger with a socket, and an installation with more than one charging point
+- [x] Other firmware than 1.9.1: 1.6.3
+
 This still has to be tested:
 
-- [ ] All values while a vehicle is charging
+- [ ] All values during a single-phase charging session
 - [ ] That a vehicle follows a new charging current, and stops and starts
 - [ ] That the charging current drops to the fallback when the watchdog expires, and returns to the old value when Home Assistant is back
 - [ ] The integration in a normal Home Assistant installation for a longer time
 - [ ] Load management with real vehicles and a real electricity meter: the limit, the reserve, priority and solar charging
 - [ ] Pausing in release mode OCPP: if charging stops and continues, what the backend and the invoice show, if it works after the driver ends the session, and if the watchdog ends a current of 0 A
-- [ ] What `X300` reads in release mode OCPP
 - [ ] Load management together with the load management of the controllers
-- [ ] A client controller behind a server, and what happens when it is lost
+- [ ] A client controller that is lost while the integration runs, and comes back. Its charging point may then get another block, which the integration should follow by its UID.
 - [ ] Whether the controller stores every new charging current in its flash memory. It remembers the value after a restart, and solar charging can change it often.
 - [ ] Restoring settings that were really lost. A normal restart keeps them, so this can only be seen after something like a firmware update.
 - [ ] A meter that is installed in reverse: the sign of the power and the current, and what the energy counter does
 - [ ] Taking a charging point out of service, and unlocking a connector
-- [ ] A three-phase charger, a charger with a socket, and an installation with more than one charging point
-- [ ] Other firmware than 1.9.1
+- [ ] Firmware 1.7.x and 1.8.x
 
 ## Sources
 
