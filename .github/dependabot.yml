@@ -12,3 +12,4 @@ updates:
       # These follow the Home Assistant release that is tested, not the newest version.
       - dependency-name: pymodbus
       - dependency-name: pytest-homeassistant-custom-component
+      - dependency-name: habluetooth

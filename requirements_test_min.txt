@@ -1,3 +1,5 @@
 # The oldest supported Home Assistant release: 2026.10.4
 pytest-homeassistant-custom-component==0.13.375
 pymodbus==3.11.2
+# The version that Home Assistant pins. Newer ones break its test plugin.
+habluetooth==7.1.2
