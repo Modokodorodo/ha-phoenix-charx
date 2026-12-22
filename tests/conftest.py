@@ -9,8 +9,10 @@ import pytest
 
 from custom_components.phoenix_charx.const import CONF_UNIT_ID, DOMAIN
 
-from .common import Clock, MockConfigEntry
+from .common import AiohttpClientMocker, Clock, MockConfigEntry
 from .fake_charx import MAC_ETH0, FakeCharx
+
+NAMES_URL = "http://127.0.0.1/api/v1.0/charging-points"
 
 
 @pytest.fixture(autouse=True)
@@ -32,6 +34,13 @@ def _short_timeout() -> Iterator[None]:
         "custom_components.phoenix_charx.charx.client.AsyncModbusTcpClient", create
     ):
         yield
+
+
+@pytest.fixture(autouse=True)
+def names_api(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
+    """Answer like firmware that wants a login, unless a test gives names."""
+    aioclient_mock.get(NAMES_URL, status=404)
+    return aioclient_mock
 
 
 @pytest.fixture

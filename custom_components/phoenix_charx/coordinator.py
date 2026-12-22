@@ -8,6 +8,7 @@ from typing import Any, TypeIs, override
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .charx import (
@@ -20,7 +21,9 @@ from .charx import (
     CharxClient,
     CharxConnectionError,
     CharxError,
+    CharxRequestError,
     Controller,
+    get_point_names,
 )
 from .const import (
     CONF_CURRENT_LIMIT,
@@ -95,6 +98,10 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
         self.reversed_meters: set[str] = set(entry.data.get(CONF_REVERSED_METERS, ()))
         """UIDs of charging points with a meter that measures in reverse."""
         self._software_version: str | None = None
+        self.point_names: dict[str, str] = {}
+        """Names of the charging points in the dashboard of the controller, by UID."""
+        self._can_read_names = True
+        self._device_name: str | None = None
         self._watchdog_restarted_at: float | None = None
 
         options = entry.options
@@ -139,7 +146,8 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
     async def _async_read_all(self) -> CharxData:
         try:
             controller = await self.client.get_controller()
-            await self._async_update_configs(controller.charging_point_count)
+            if await self._async_update_configs(controller.charging_point_count):
+                await self._async_update_names()
             points = await self._async_read_points()
             if self.load_manager is not None:
                 # Also puts back settings that were lost.
@@ -170,7 +178,10 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
                 translation_domain=DOMAIN, translation_key="no_charging_points"
             )
 
-        if controller.software_version != self._software_version:
+        if (
+            controller.software_version != self._software_version
+            or self._controller_name(controller) != self._device_name
+        ):
             self._async_register_controller(controller)
         if not self.reversed_meters.isdisjoint(points):
             # The controller adds up the uncorrected values.
@@ -178,8 +189,11 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             controller = replace(controller, total_power=total)
         return CharxData(controller=controller, points=points)
 
-    async def _async_update_configs(self, expected: int) -> None:
-        """Look for charging points, or refresh the settings of the known ones."""
+    async def _async_update_configs(self, expected: int) -> bool:
+        """Look for charging points, or refresh the settings of the known ones.
+
+        Return whether the settings were read.
+        """
         if expected != self._expected_points:
             self._configs = await self.client.discover_points(expected)
             self._expected_points = expected
@@ -201,11 +215,61 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
                 if config.uid != known.uid:
                     # The start registers were changed: look again next time.
                     self._expected_points = None
-                    return
+                    return False
                 self._configs[number] = config
         else:
-            return
+            return False
         self._configs_read_at = monotonic()
+        return True
+
+    async def _async_update_names(self) -> None:
+        """Read the names that the charging points have in the dashboard.
+
+        They make the chargers easier to recognize, but are not needed: anything
+        that goes wrong only means that the devices keep the names they have.
+        """
+        if not self._can_read_names:
+            return
+        try:
+            names = await get_point_names(
+                async_get_clientsession(self.hass), self.client.host
+            )
+        except CharxRequestError as err:
+            # Newer firmware wants a login. Do not ask again until a reload.
+            LOGGER.debug("The controller does not tell the names: %s", err)
+            self._can_read_names = False
+            return
+        except CharxError as err:
+            LOGGER.debug("Could not read the names: %s", err)
+            return
+        if names == self.point_names:
+            return
+        self.point_names = names
+        self._async_rename_points()
+
+    @callback
+    def _async_rename_points(self) -> None:
+        """Give the devices of charging points their name from the dashboard.
+
+        A name that the user gave in Home Assistant still comes first.
+        """
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(
+            registry, self.config_entry.entry_id
+        ):
+            for domain, identifier in device.identifiers:
+                prefix = f"{self.config_entry.unique_id}_"
+                if domain != DOMAIN or not identifier.startswith(prefix):
+                    continue
+                name = self.point_names.get(identifier.removeprefix(prefix))
+                if name and device.name != name:
+                    registry.async_update_device(device.id, name=name)
+
+    def _controller_name(self, controller: Controller) -> str:
+        """Return the name of the charger that the controller is part of."""
+        if self.main_uid is not None and (name := self.point_names.get(self.main_uid)):
+            return name
+        return controller.model
 
     async def _async_read_points(self) -> dict[str, ChargingPoint]:
         """Read the live values of all charging points."""
@@ -318,11 +382,12 @@ class CharxCoordinator(DataUpdateCoordinator[CharxData]):
             identifiers={(DOMAIN, self.config_entry.unique_id)},
             manufacturer=MANUFACTURER,
             model=controller.model,
-            name=controller.model,
+            name=self._controller_name(controller),
             sw_version=controller.software_version,
         )
         self.controller_device_id = device.id
         self._software_version = controller.software_version
+        self._device_name = device.name
 
     @callback
     def _async_update_issue(self, expected: int) -> None:

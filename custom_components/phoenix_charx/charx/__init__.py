@@ -1,7 +1,8 @@
 """Async client for Phoenix Contact CHARX SEC-3xxx charging controllers.
 
-This package only depends on ``pymodbus`` and does not import Home Assistant, so
-it can be published as a standalone library later.
+This package only depends on ``pymodbus``, and on ``aiohttp`` for the names of the
+charging points. It does not import Home Assistant, so it can be published as a
+standalone library later.
 """
 
 from .client import CharxClient
@@ -22,6 +23,7 @@ from .exceptions import (
     CharxUnsupportedDeviceError,
 )
 from .models import ChargingPoint, ChargingPointConfig, ChargingPointStatus, Controller
+from .rest import get_point_names
 
 __all__ = [
     "MAX_CURRENT",
@@ -41,4 +43,5 @@ __all__ = [
     "Controller",
     "EnergyMeterType",
     "ReleaseMode",
+    "get_point_names",
 ]

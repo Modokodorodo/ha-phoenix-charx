@@ -40,6 +40,7 @@ Seen on two SEC-3000 servers with firmware 1.6.3, release mode OCPP, three phase
 - In release mode OCPP, `X300` reads 1 while a vehicle charges (`C2`), and 0 when no vehicle is connected (`A1`).
 - With a vehicle charging on three phases at a maximum of 16 A, `X297` reads 16 and the current is about 15.3 A on each phase.
 - `X298` keeps the capacity of the last cable after it is unplugged.
+- The names of the charging points are not in any register. The REST interface tells them without a login: `GET /api/v1.0/charging-points` returns `charging_points`, with a `charging_controller_device_uid` that is the same as `X113`, and a `charging_point_name`. A server also lists its clients, and charging points that were removed from the chain.
 
 ## Differences between firmware versions
 

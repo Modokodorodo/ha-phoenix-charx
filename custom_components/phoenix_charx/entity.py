@@ -65,8 +65,20 @@ class CharxPointEntity(CoordinatorEntity[CharxCoordinator]):
             # To the user, the controller and its own charging point are one charger.
             self._attr_device_info = _controller_device_info(coordinator)
             return
+        identifiers = {(DOMAIN, f"{coordinator.config_entry.unique_id}_{uid}")}
+        if name := coordinator.point_names.get(uid):
+            # The name from the dashboard. A translation key would replace it.
+            self._attr_device_info = DeviceInfo(
+                identifiers=identifiers,
+                manufacturer=MANUFACTURER,
+                model="CHARX charging point",
+                name=name,
+                serial_number=uid,
+                via_device_id=coordinator.controller_device_id,
+            )
+            return
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.config_entry.unique_id}_{uid}")},
+            identifiers=identifiers,
             manufacturer=MANUFACTURER,
             model="CHARX charging point",
             serial_number=uid,

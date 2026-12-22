@@ -79,7 +79,9 @@ Or go to **Settings > Devices & services > Add integration** and search for *Pho
 
 ## Entities
 
-The charger is one device. Every extra charging point, such as a CHARX SEC-1000 module, is a device of its own below it. Entities marked with * are disabled by default.
+The charger is one device. Every extra charging point, such as a CHARX SEC-1000 module or a client controller, is a device of its own below it. Entities marked with * are disabled by default.
+
+Devices get the names that the charging points have in the dashboard of the charger, such as *ERS_0373_01*, if the controller tells them without a login. Firmware 1.6.3 does, and firmware 1.9.1 and newer do not. Otherwise they are called after the model, and *Charging point 2* and so on. A name that you give a device in Home Assistant is kept. Entity IDs are made from the name when the entity is created, and do not change when the name changes later.
 
 | Entity | Type | Notes |
 | --- | --- | --- |
