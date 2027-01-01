@@ -1,5 +1,5 @@
 # The current Home Assistant release
-pytest-homeassistant==2026.12.2
+pytest-homeassistant==2026.12.4
 pymodbus==3.13.1
 # The version that Home Assistant pins. Newer ones break its test plugin.
 habluetooth==7.2.1
